@@ -2,11 +2,14 @@ import SwiftUI
 
 struct PlayerView: View {
     let track: Track
+    let queue: [Track]
+    @ObservedObject var audioPlayer: AudioPlayerService
     @Environment(\.dismiss) private var dismiss
-    @State private var isPlaying = false
     @State private var showsLyrics = false
     @State private var showsEqualizer = false
-    @State private var progress: Double = 0.18
+
+    private var isPlaying: Bool { audioPlayer.currentTrack?.id == track.id && audioPlayer.isPlaying }
+    private var progress: Double { audioPlayer.duration > 0 ? audioPlayer.currentTime / audioPlayer.duration : 0 }
 
     var body: some View {
         GeometryReader { geo in
@@ -50,12 +53,12 @@ struct PlayerView: View {
                         .frame(height: 42)
                         .contentShape(Rectangle())
                         .gesture(DragGesture(minimumDistance: 0).onChanged { value in
-                            progress = min(max(value.location.x / max(geo.size.width - 44, 1), 0), 1)
+                            audioPlayer.seek(to: min(max(value.location.x / max(geo.size.width - 44, 1), 0), 1))
                         })
                     HStack {
-                        Text(timeString(track.duration * progress))
+                        Text(timeString(audioPlayer.currentTime))
                         Spacer()
-                        Text(timeString(track.duration))
+                        Text(timeString(audioPlayer.duration > 0 ? audioPlayer.duration : track.duration))
                     }
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.78))
@@ -64,6 +67,10 @@ struct PlayerView: View {
                 .padding(.horizontal, 22)
 
                 Spacer(minLength: 15)
+
+                if let error = audioPlayer.errorMessage {
+                    Text(error).font(.system(size: 12)).foregroundStyle(.red.opacity(0.9)).padding(.horizontal, 24)
+                }
 
                 if showsLyrics {
                     VStack(alignment: .leading, spacing: 10) {
@@ -80,9 +87,9 @@ struct PlayerView: View {
                 } else {
                     HStack(spacing: 34) {
                         Button {} label: { Image(systemName: "shuffle").font(.system(size: 20, weight: .medium)) }
-                        Button {} label: { Image(systemName: "backward.end.fill").font(.system(size: 25)) }
+                        Button { audioPlayer.playPrevious() } label: { Image(systemName: "backward.end.fill").font(.system(size: 25)) }
                         Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) { isPlaying.toggle() }
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) { audioPlayer.togglePlayback(track, from: queue) }
                         } label: {
                             Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                                 .font(.system(size: 25, weight: .bold))
@@ -90,7 +97,7 @@ struct PlayerView: View {
                                 .frame(width: 64, height: 64)
                                 .background(.white, in: Circle())
                         }
-                        Button {} label: { Image(systemName: "forward.end.fill").font(.system(size: 25)) }
+                        Button { audioPlayer.playNext() } label: { Image(systemName: "forward.end.fill").font(.system(size: 25)) }
                         Button {} label: { Image(systemName: "repeat").font(.system(size: 20, weight: .medium)) }
                     }
                     .foregroundStyle(.white)
@@ -283,5 +290,5 @@ private struct PlayerGlassCircle: ViewModifier {
 }
 
 #Preview {
-    PlayerView(track: Track.preview[0])
+    Text("Player preview requires an audio track")
 }
