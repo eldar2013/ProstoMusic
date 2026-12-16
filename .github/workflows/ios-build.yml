@@ -29,6 +29,9 @@ jobs:
           test -s "$ICON_SOURCE"
           cp "$ICON_SOURCE" "$ICON_TARGET"
           file "$ICON_TARGET"
+          # The supplied source artwork is 512x512. Upscale it to the
+          # 1024x1024 size required by the universal iOS app icon slot.
+          sips -z 1024 1024 "$ICON_TARGET" >/dev/null
           WIDTH="$(sips -g pixelWidth "$ICON_TARGET" | awk '/pixelWidth/ {print $2}')"
           HEIGHT="$(sips -g pixelHeight "$ICON_TARGET" | awk '/pixelHeight/ {print $2}')"
           test "$WIDTH" = "1024"
