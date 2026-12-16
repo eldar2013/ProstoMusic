@@ -2,11 +2,17 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var tracks: [Track] = []
+    @State private var searchResults: [Track] = []
     @State private var selectedTrack: Track?
     @StateObject private var audioPlayer = AudioPlayerService()
     @State private var selectedTab = 0
     @State private var showingPlayer = false
+    @State private var searchText = ""
+    @State private var isSearching = false
+    @State private var searchError: String?
+    @State private var favorites: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "favoriteTrackIDs") ?? [])
     private let catalog = InternetArchiveMusicCatalog()
+    private let accent = Color(red: 1, green: 0.65, blue: 0.25)
 
     private let tabs: [GlassTabItem] = [
         .init(id: 0, title: "Главная", icon: "house.fill"),
@@ -15,15 +21,21 @@ struct ContentView: View {
         .init(id: 3, title: "Настройки", icon: "gearshape.fill")
     ]
 
+    private var allKnownTracks: [Track] {
+        var unique: [String: Track] = [:]
+        (tracks + searchResults).forEach { unique[$0.id] = $0 }
+        return Array(unique.values)
+    }
+    private var favoriteTracks: [Track] { allKnownTracks.filter { favorites.contains($0.id) } }
+
     var body: some View {
         ZStack {
             Color(red: 0.105, green: 0.105, blue: 0.12).ignoresSafeArea()
-
             Group {
                 switch selectedTab {
-                case 1: SearchPlaceholderView()
-                case 2: AccountPlaceholderView()
-                case 3: SettingsPlaceholderView()
+                case 1: searchView
+                case 2: profileView
+                case 3: settingsView
                 default: homeView
                 }
             }
@@ -31,21 +43,34 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             GlassTabBar(selection: $selectedTab, items: tabs)
-                .padding(.horizontal, 26)
-                .padding(.bottom, 8)
-                .background(Color.clear)
+                .padding(.horizontal, 26).padding(.bottom, 8)
         }
         .sheet(isPresented: $showingPlayer) {
             if let selectedTrack {
                 PlayerView(track: selectedTrack, queue: tracks, audioPlayer: audioPlayer)
-                    .presentationDetents([.large])
-                    .presentationDragIndicator(.hidden)
+                    .presentationDetents([.large]).presentationDragIndicator(.hidden)
             }
         }
         .task {
-            if let loaded = try? await catalog.featuredTracks(), !loaded.isEmpty {
-                tracks = loaded
+            do {
+                let loaded = try await catalog.featuredTracks()
+                if !loaded.isEmpty { tracks = loaded }
+            } catch { searchError = "Не удалось загрузить каталог. Проверь подключение к интернету." }
+        }
+        .task(id: searchText) {
+            let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !query.isEmpty else { searchResults = []; searchError = nil; return }
+            isSearching = true
+            searchError = nil
+            do {
+                try await Task.sleep(for: .milliseconds(350))
+                let results = try await catalog.searchTracks(query: query)
+                if searchText.trimmingCharacters(in: .whitespacesAndNewlines) == query { searchResults = results }
+            } catch {
+                searchError = "Поиск не удался. Для поиска нужен интернет без блокировки archive.org."
+                searchResults = []
             }
+            isSearching = false
         }
     }
 
@@ -54,77 +79,133 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("ProstoMusic")
-                            .font(.system(size: 14, weight: .bold, design: .rounded))
-                            .tracking(1.4)
-                            .foregroundStyle(.white.opacity(0.55))
-                        Text("Твоя музыка.")
-                            .font(.system(size: 29, weight: .bold, design: .rounded))
-                            .foregroundStyle(.white)
+                        Text("ProstoMusic").font(.system(size: 14, weight: .bold, design: .rounded)).tracking(1.4).foregroundStyle(.white.opacity(0.55))
+                        Text("Твоя музыка.").font(.system(size: 29, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     }
                     Spacer()
-                }
-                .padding(.horizontal, 24)
-                .padding(.top, 18)
-                .padding(.bottom, 24)
-
+                    Button { selectedTab = 1 } label: {
+                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).frame(width: 46, height: 46).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.white.opacity(0.2)))
+                    }
+                }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 24)
                 if tracks.isEmpty {
-                    ProgressView("Ищем бесплатную музыку…")
-                        .tint(.white)
-                        .foregroundStyle(.white.opacity(0.7))
-                        .frame(height: 220)
+                    VStack(spacing: 10) {
+                        ProgressView().tint(.white)
+                        Text(searchError ?? "Загружаем бесплатную музыку…").font(.footnote).foregroundStyle(.white.opacity(0.65)).multilineTextAlignment(.center)
+                    }.frame(height: 220)
                 } else {
                     VStack(spacing: 18) {
                         MarqueeTrackLane(tracks: tracks, reverse: false, onSelect: openTrack)
                         MarqueeTrackLane(tracks: tracks, reverse: true, onSelect: openTrack)
-                    }
-                    .frame(height: 220)
+                    }.frame(height: 220)
                 }
-
                 Spacer(minLength: 18)
-
                 VStack(spacing: 8) {
-                    Text("Привет")
-                        .font(.system(size: 43, weight: .semibold, design: .rounded))
-                        .tracking(-1.2)
-                    Text("Что будем слушать?")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .tracking(-1.3)
-                        .multilineTextAlignment(.center)
-                        .minimumScaleFactor(0.75)
-                        .lineLimit(2)
-                }
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-
+                    Text("Привет").font(.system(size: 43, weight: .semibold, design: .rounded)).tracking(-1.2)
+                    Text("Что будем слушать?").font(.system(size: 34, weight: .bold, design: .rounded)).tracking(-1.3).multilineTextAlignment(.center).minimumScaleFactor(0.75).lineLimit(2)
+                }.foregroundStyle(.white).frame(maxWidth: .infinity)
                 Spacer(minLength: 22)
-
                 HStack {
                     Button {
-                        if let random = catalog.randomTrack(from: tracks) {
-                            openTrack(random)
-                        }
+                        if let random = catalog.randomTrack(from: tracks) { openTrack(random) }
                     } label: {
-                        Image(systemName: "dice.fill")
-                            .font(.system(size: 23, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 56, height: 56)
-                            .modifier(HomeGlassCircle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Случайная песня")
+                        Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.white).frame(width: 56, height: 56).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.white.opacity(0.3)))
+                    }.buttonStyle(.plain)
                     Spacer()
-                }
-                .padding(.horizontal, 24)
-                .padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }.padding(.horizontal, 24).padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    private var searchView: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Поиск").font(.system(size: 32, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            HStack(spacing: 10) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.55))
+                TextField("Название песни или исполнитель", text: $searchText).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+                if !searchText.isEmpty {
+                    Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.5)) }
+                }
+            }.padding(15).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.12)))
+            if isSearching { ProgressView("Ищем в Internet Archive…").tint(.white).foregroundStyle(.white.opacity(0.7)) }
+            if let searchError { Text(searchError).font(.footnote).foregroundStyle(.orange) }
+            if searchText.isEmpty {
+                Text("Ищи свободно распространяемую музыку. Результаты загружаются из Internet Archive при подключении к сети.")
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.55))
+            }
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    ForEach(searchResults) { track in
+                        trackRow(track)
+                    }
+                }
+            }
+        }.padding(.horizontal, 22).padding(.top, 22)
+    }
+
+    private var profileView: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(spacing: 14) {
+                Image(systemName: "person.crop.circle.fill").font(.system(size: 58)).foregroundStyle(accent)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Мой профиль").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                    Text("ProstoMusic").font(.subheadline).foregroundStyle(.white.opacity(0.55))
+                }
+            }
+            HStack {
+                Label("\(favorites.count) избранных", systemImage: "heart.fill").foregroundStyle(accent)
+                Spacer()
+                Text("Хранятся на этом устройстве").font(.caption).foregroundStyle(.white.opacity(0.45))
+            }.padding(14).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 15))
+            Text("Избранные песни").font(.title3.bold()).foregroundStyle(.white)
+            if favoriteTracks.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "heart").font(.system(size: 34)).foregroundStyle(.white.opacity(0.4))
+                    Text("Пока ничего нет").font(.headline).foregroundStyle(.white)
+                    Text("Добавляй песни кнопкой с сердцем в результатах поиска.").font(.footnote).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity).padding(.top, 35)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 10) { ForEach(favoriteTracks) { track in trackRow(track) } }
+                }
+            }
+            Spacer(minLength: 0)
+        }.padding(.horizontal, 22).padding(.top, 22)
+    }
+
+    private var settingsView: some View {
+        VStack(spacing: 14) {
+            Image(systemName: "gearshape.fill").font(.system(size: 42)).foregroundStyle(accent)
+            Text("Настройки").font(.largeTitle.bold()).foregroundStyle(.white)
+            Text("Избранное и список песен хранятся локально. Скачанные треки доступны без сети, пока не удалены системой из кэша.")
+                .multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 28)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func trackRow(_ track: Track) -> some View {
+        HStack(spacing: 12) {
+            TrackArtwork(track: track).frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 12))
+            Button { openTrack(track) } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                    Text(track.artist).font(.caption).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.buttonStyle(.plain)
+            Button { toggleFavorite(track) } label: {
+                Image(systemName: favorites.contains(track.id) ? "heart.fill" : "heart")
+                    .font(.system(size: 19, weight: .semibold)).foregroundStyle(favorites.contains(track.id) ? accent : .white.opacity(0.7)).frame(width: 40, height: 44)
+            }.buttonStyle(.plain).accessibilityLabel(favorites.contains(track.id) ? "Убрать из избранного" : "Добавить в избранное")
+            Button { openTrack(track) } label: { Image(systemName: "play.fill").foregroundStyle(.white).frame(width: 36, height: 40) }.buttonStyle(.plain)
+        }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func toggleFavorite(_ track: Track) {
+        if favorites.contains(track.id) { favorites.remove(track.id) } else { favorites.insert(track.id) }
+        UserDefaults.standard.set(Array(favorites), forKey: "favoriteTrackIDs")
     }
 
     private func openTrack(_ track: Track) {
         selectedTrack = track
-        audioPlayer.select(track, from: tracks)
+        audioPlayer.select(track, from: allKnownTracks.isEmpty ? tracks : allKnownTracks)
         showingPlayer = true
     }
 }
@@ -133,11 +214,9 @@ private struct MarqueeTrackLane: View {
     let tracks: [Track]
     let reverse: Bool
     let onSelect: (Track) -> Void
-
     private let tileSize: CGFloat = 88
     private let spacing: CGFloat = 13
     private let speed: Double = 23
-
     var body: some View {
         GeometryReader { geometry in
             let cycleWidth = CGFloat(max(tracks.count, 1)) * (tileSize + spacing)
@@ -145,39 +224,27 @@ private struct MarqueeTrackLane: View {
                 let elapsed = timeline.date.timeIntervalSinceReferenceDate
                 let distance = CGFloat(elapsed * speed).truncatingRemainder(dividingBy: max(cycleWidth, 1))
                 let offset = reverse ? distance - cycleWidth : -distance
-
                 HStack(spacing: spacing) {
-                    ForEach(0..<3, id: \.self) { copy in
+                    ForEach(0..<3, id: \.self) { _ in
                         HStack(spacing: spacing) {
                             ForEach(tracks) { track in
-                                Button {
-                                    onSelect(track)
-                                } label: {
-                                    TrackArtwork(track: track, isAnimating: true)
-                                        .frame(width: tileSize, height: tileSize)
+                                Button { onSelect(track) } label: {
+                                    TrackArtwork(track: track, isAnimating: true).frame(width: tileSize, height: tileSize)
                                         .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
-                                            .stroke(.white.opacity(0.16), lineWidth: 0.8))
-                                }
-                                .buttonStyle(.plain)
+                                        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 0.8))
+                                }.buttonStyle(.plain)
                             }
                         }
                     }
-                }
-                .offset(x: offset)
-                .frame(height: tileSize)
-            }
-            .frame(width: geometry.size.width, height: tileSize, alignment: .leading)
-            .clipped()
-        }
-        .frame(height: tileSize)
+                }.offset(x: offset).frame(height: tileSize)
+            }.frame(width: geometry.size.width, height: tileSize, alignment: .leading).clipped()
+        }.frame(height: tileSize)
     }
 }
 
 struct TrackArtwork: View {
     let track: Track
     var isAnimating: Bool = false
-
     var body: some View {
         GeometryReader { proxy in
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
@@ -185,37 +252,17 @@ struct TrackArtwork: View {
                 let beat = 1 + (isAnimating ? 0.045 * (0.5 + 0.5 * sin(phase)) : 0)
                 ZStack {
                     LinearGradient(colors: palette, startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Circle()
-                        .fill(.white.opacity(0.23))
-                        .frame(width: proxy.size.width * 0.8)
-                        .offset(x: proxy.size.width * 0.32, y: -proxy.size.height * 0.28)
-                        .blur(radius: 1)
-                    Circle()
-                        .fill(palette.last?.opacity(0.9) ?? .pink)
-                        .frame(width: proxy.size.width * 0.72)
-                        .offset(x: -proxy.size.width * 0.35, y: proxy.size.height * 0.36)
-                        .blur(radius: 2)
-                    Image(systemName: track.symbol)
-                        .font(.system(size: proxy.size.width * 0.40, weight: .light))
-                        .foregroundStyle(.white.opacity(0.96))
-                        .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
-                        .scaleEffect(beat)
+                    Circle().fill(.white.opacity(0.23)).frame(width: proxy.size.width * 0.8).offset(x: proxy.size.width * 0.32, y: -proxy.size.height * 0.28).blur(radius: 1)
+                    Circle().fill(palette.last?.opacity(0.9) ?? .pink).frame(width: proxy.size.width * 0.72).offset(x: -proxy.size.width * 0.35, y: proxy.size.height * 0.36).blur(radius: 2)
+                    Image(systemName: track.symbol).font(.system(size: proxy.size.width * 0.40, weight: .light)).foregroundStyle(.white.opacity(0.96)).shadow(color: .black.opacity(0.25), radius: 8, y: 4).scaleEffect(beat)
                     if let artworkURL = track.artworkURL {
-                        AsyncImage(url: artworkURL) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            Color.clear
-                        }
-                        .frame(width: proxy.size.width, height: proxy.size.height)
-                        .clipped()
+                        AsyncImage(url: artworkURL) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
+                            .frame(width: proxy.size.width, height: proxy.size.height).clipped()
                     }
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .clipped()
+                }.frame(width: proxy.size.width, height: proxy.size.height).clipped()
             }
         }
     }
-
     private var palette: [Color] {
         switch track.tintName {
         case "purple": [Color(red: 0.32, green: 0.12, blue: 0.72), .pink, .orange]
@@ -226,51 +273,4 @@ struct TrackArtwork: View {
         default: [.indigo, .purple, .pink]
         }
     }
-}
-
-private struct HomeGlassCircle: ViewModifier {
-    func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: Circle())
-        } else { fallback(content) }
-        #else
-        fallback(content)
-        #endif
-    }
-
-    private func fallback(_ content: Content) -> some View {
-        content
-            .background(.ultraThinMaterial, in: Circle())
-            .overlay(Circle().fill(.white.opacity(0.035)))
-            .overlay(Circle().strokeBorder(.white.opacity(0.32), lineWidth: 0.8))
-            .shadow(color: .black.opacity(0.24), radius: 16, y: 7)
-    }
-}
-
-private struct SearchPlaceholderView: View {
-    var body: some View { PlaceholderScreen(icon: "magnifyingglass", title: "Поиск", subtitle: "Здесь появится поиск музыки.") }
-}
-private struct AccountPlaceholderView: View {
-    var body: some View { PlaceholderScreen(icon: "person.crop.circle", title: "Профиль", subtitle: "Твой профиль и избранное появятся здесь.") }
-}
-private struct SettingsPlaceholderView: View {
-    var body: some View { PlaceholderScreen(icon: "gearshape.fill", title: "Настройки", subtitle: "Настройки приложения появятся здесь.") }
-}
-private struct PlaceholderScreen: View {
-    let icon: String
-    let title: String
-    let subtitle: String
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 42)).foregroundStyle(.white.opacity(0.7))
-            Text(title).font(.largeTitle.bold()).foregroundStyle(.white)
-            Text(subtitle).foregroundStyle(.white.opacity(0.65))
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-}
-
-#Preview {
-    ContentView()
 }

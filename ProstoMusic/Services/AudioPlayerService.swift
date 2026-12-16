@@ -9,6 +9,7 @@ final class AudioPlayerService: ObservableObject {
     @Published private(set) var currentTime: TimeInterval = 0
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var errorMessage: String?
+    @Published private(set) var isDownloading = false
 
     private let player = AVPlayer()
     private var queue: [Track] = []
@@ -16,52 +17,37 @@ final class AudioPlayerService: ObservableObject {
     private var timeObserver: Any?
     private var itemObserver: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
+    private var playbackTask: Task<Void, Never>?
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
-        timeObserver = player.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600),
-            queue: .main
-        ) { [weak self] time in
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] time in
             Task { @MainActor in
                 guard let self else { return }
                 self.currentTime = max(time.seconds.isFinite ? time.seconds : 0, 0)
-                if let itemDuration = self.player.currentItem?.duration.seconds,
-                   itemDuration.isFinite, itemDuration > 0 {
-                    self.duration = itemDuration
-                }
+                if let seconds = self.player.currentItem?.duration.seconds, seconds.isFinite, seconds > 0 { self.duration = seconds }
                 self.isPlaying = self.player.timeControlStatus == .playing
             }
         }
-
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: nil,
-            queue: .main
-        ) { [weak self] notification in
+        endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] notification in
             Task { @MainActor in
-                guard let self,
-                      notification.object as? AVPlayerItem === self.player.currentItem else { return }
+                guard let self, notification.object as? AVPlayerItem === self.player.currentItem else { return }
                 self.playNext()
             }
         }
     }
 
     deinit {
+        playbackTask?.cancel()
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
     }
 
     func select(_ track: Track, from tracks: [Track]) {
-        if let index = tracks.firstIndex(where: { $0.id == track.id }) {
-            queue = tracks
-            currentIndex = index
-        } else {
-            queue = [track]
-            currentIndex = 0
-        }
-
+        if let index = tracks.firstIndex(where: { $0.id == track.id }) { queue = tracks; currentIndex = index }
+        else { queue = [track]; currentIndex = 0 }
         guard currentTrack?.id != track.id else { return }
+        playbackTask?.cancel()
         currentTrack = track
         errorMessage = nil
         isPlaying = false
@@ -69,24 +55,39 @@ final class AudioPlayerService: ObservableObject {
         duration = track.duration
         itemObserver = nil
         player.pause()
-        player.replaceCurrentItem(with: AVPlayerItem(url: track.streamURL))
-        observeCurrentItem()
+        player.replaceCurrentItem(with: nil)
     }
 
     func togglePlayback(_ track: Track, from tracks: [Track]) {
-        if currentTrack?.id != track.id {
-            select(track, from: tracks)
-        }
-
-        if isPlaying || player.timeControlStatus == .playing {
-            pause()
-        } else {
-            play()
-        }
+        if currentTrack?.id != track.id { select(track, from: tracks) }
+        if isPlaying || player.timeControlStatus == .playing { pause() } else { play() }
     }
 
     func play() {
-        guard currentTrack != nil else { return }
+        guard let track = currentTrack else { return }
+        if player.currentItem != nil, player.currentItem?.status == .readyToPlay {
+            activateAndPlay()
+            return
+        }
+        playbackTask?.cancel()
+        playbackTask = Task {
+            isDownloading = true
+            defer { isDownloading = false }
+            do {
+                let localURL = try await OfflineAudioCache.shared.localOrDownload(track)
+                guard !Task.isCancelled, currentTrack?.id == track.id else { return }
+                player.replaceCurrentItem(with: AVPlayerItem(url: localURL))
+                observeCurrentItem()
+                activateAndPlay()
+            } catch {
+                guard !Task.isCancelled else { return }
+                errorMessage = "Не удалось скачать трек для воспроизведения: \(error.localizedDescription)"
+                isPlaying = false
+            }
+        }
+    }
+
+    private func activateAndPlay() {
         do {
             try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
             try AVAudioSession.sharedInstance().setActive(true)
@@ -99,10 +100,7 @@ final class AudioPlayerService: ObservableObject {
         }
     }
 
-    func pause() {
-        player.pause()
-        isPlaying = false
-    }
+    func pause() { player.pause(); isPlaying = false }
 
     func seek(to fraction: Double) {
         guard duration > 0 else { return }
@@ -114,28 +112,23 @@ final class AudioPlayerService: ObservableObject {
     func playNext() {
         guard !queue.isEmpty else { return }
         currentIndex = (currentIndex + 1) % queue.count
-        let track = queue[currentIndex]
-        currentTrack = track
-        currentTime = 0
-        duration = track.duration
-        player.replaceCurrentItem(with: AVPlayerItem(url: track.streamURL))
-        observeCurrentItem()
-        play()
+        loadQueueTrack(queue[currentIndex])
     }
 
     func playPrevious() {
-        if currentTime > 3 {
-            seek(to: 0)
-            return
-        }
+        if currentTime > 3 { seek(to: 0); return }
         guard !queue.isEmpty else { return }
         currentIndex = (currentIndex - 1 + queue.count) % queue.count
-        let track = queue[currentIndex]
+        loadQueueTrack(queue[currentIndex])
+    }
+
+    private func loadQueueTrack(_ track: Track) {
+        playbackTask?.cancel()
         currentTrack = track
         currentTime = 0
         duration = track.duration
-        player.replaceCurrentItem(with: AVPlayerItem(url: track.streamURL))
-        observeCurrentItem()
+        player.pause()
+        player.replaceCurrentItem(with: nil)
         play()
     }
 
