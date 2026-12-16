@@ -11,52 +11,29 @@ struct PlayerView: View {
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
-                header
-                    .padding(.top, 8)
+                header.padding(.top, 8)
+                Spacer(minLength: 12)
 
-                Spacer(minLength: 10)
-
-                Button {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) {
-                        showsEqualizer.toggle()
+                ZStack {
+                    if showsEqualizer {
+                        CircularEqualizer(isAnimating: isPlaying)
+                            .padding(geo.size.width * 0.13)
+                            .transition(.scale.combined(with: .opacity))
+                    } else {
+                        TrackArtwork(track: track, isAnimating: isPlaying)
+                            .aspectRatio(1, contentMode: .fit)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.35), lineWidth: 0.8))
+                            .shadow(color: .black.opacity(0.3), radius: 24, y: 12)
+                            .transition(.scale.combined(with: .opacity))
                     }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: showsEqualizer ? "waveform" : "slider.horizontal.3")
-                        Text(showsEqualizer ? "Эквалайзер включён" : "Эквалайзер")
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.82))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
-                    .modifier(PlayerGlassCapsule())
                 }
-                .buttonStyle(.plain)
-                .padding(.bottom, 14)
+                .frame(maxWidth: .infinity)
+                .frame(height: min(geo.size.width - 44, geo.size.height * 0.43))
 
-                Button {
-                    withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
-                        isPlaying.toggle()
-                    }
-                } label: {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.white)
-                        Image(systemName: track.symbol == "music.note" ? "music.note" : track.symbol)
-                            .font(.system(size: min(geo.size.width * 0.43, 178), weight: .black))
-                            .foregroundStyle(.black)
-                            .symbolEffect(.pulse, isActive: isPlaying)
-                    }
-                    .aspectRatio(1, contentMode: .fit)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.8), lineWidth: 1))
-                    .shadow(color: .black.opacity(0.16), radius: 20, y: 10)
-                }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 34)
+                Spacer(minLength: 20)
 
-                Spacer(minLength: 18)
-
-                VStack(spacing: 4) {
+                VStack(spacing: 5) {
                     Text(track.title)
                         .font(.system(size: 29, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
@@ -86,7 +63,7 @@ struct PlayerView: View {
                 .padding(.top, 20)
                 .padding(.horizontal, 22)
 
-                Spacer(minLength: 16)
+                Spacer(minLength: 15)
 
                 if showsLyrics {
                     VStack(alignment: .leading, spacing: 10) {
@@ -100,7 +77,6 @@ struct PlayerView: View {
                     }
                     .padding(.horizontal, 24)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
                 } else {
                     HStack(spacing: 34) {
                         Button {} label: { Image(systemName: "shuffle").font(.system(size: 20, weight: .medium)) }
@@ -150,7 +126,7 @@ struct PlayerView: View {
             }
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(red: 0.285, green: 0.285, blue: 0.285).ignoresSafeArea())
+            .background(Color(red: 0.105, green: 0.105, blue: 0.12).ignoresSafeArea())
         }
         .preferredColorScheme(.dark)
     }
@@ -166,13 +142,15 @@ struct PlayerView: View {
             }
             Spacer(minLength: 0)
             Text(track.title)
-                .font(.system(size: 23, weight: .semibold, design: .rounded))
+                .font(.system(size: 21, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             Button {
-                withAnimation(.spring()) { showsEqualizer.toggle() }
+                withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                    showsEqualizer.toggle()
+                }
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 18, weight: .semibold))
@@ -180,6 +158,7 @@ struct PlayerView: View {
                     .frame(width: 42, height: 42)
                     .modifier(PlayerGlassCircle())
             }
+            .accessibilityLabel(showsEqualizer ? "Показать обложку" : "Показать эквалайзер")
         }
     }
 
@@ -189,26 +168,61 @@ struct PlayerView: View {
     }
 }
 
+private struct CircularEqualizer: View {
+    let isAnimating: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
+                let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 3.2 : 0
+                Canvas { context, size in
+                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
+                    let baseRadius = min(size.width, size.height) * 0.31
+                    for ring in 0..<4 {
+                        var path = Path()
+                        let points = 180
+                        for index in 0...points {
+                            let angle = Double(index) / Double(points) * .pi * 2
+                            let wave = sin(angle * Double(5 + ring) + phase * (ring.isMultiple(of: 2) ? 1 : -0.8))
+                            let detail = cos(angle * 11 - phase * 0.7)
+                            let amplitude = isAnimating ? 5.5 + 7 * wave + 3 * detail : 3 * wave
+                            let radius = baseRadius + CGFloat(ring) * 10 + amplitude
+                            let point = CGPoint(x: center.x + cos(angle) * radius,
+                                                y: center.y + sin(angle) * radius)
+                            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                        }
+                        path.closeSubpath()
+                        context.stroke(path, with: .color([.cyan, .purple, .pink, .orange][ring].opacity(0.85 - Double(ring) * 0.12)),
+                                       lineWidth: ring == 0 ? 2.8 : 1.8)
+                    }
+                    let dot = CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)
+                    context.fill(Path(ellipseIn: dot), with: .color(.white))
+                }
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityLabel("Круговой анимированный эквалайзер")
+    }
+}
+
 private struct WaveformProgress: View {
     let progress: Double
     let isPlaying: Bool
 
     var body: some View {
-        GeometryReader { proxy in
-            TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isPlaying)) { timeline in
-                let phase = isPlaying ? timeline.date.timeIntervalSinceReferenceDate * 3 : 0
-                Canvas { context, size in
-                    let count = 92
-                    let mid = size.height / 2
-                    for index in 0..<count {
-                        let x = CGFloat(index) / CGFloat(count - 1) * size.width
-                        let wave = abs(sin(Double(index) * 0.57 + phase * 0.12))
-                        let detail = abs(cos(Double(index) * 0.19 + phase * 0.08))
-                        let height = 4 + CGFloat(wave * detail) * (size.height * 0.78)
-                        let rect = CGRect(x: x, y: mid - height / 2, width: 2.2, height: height)
-                        context.fill(Path(roundedRect: rect, cornerRadius: 1.1),
-                                     with: .color(x / size.width <= progress ? .white : .white.opacity(0.28)))
-                    }
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isPlaying)) { timeline in
+            let phase = isPlaying ? timeline.date.timeIntervalSinceReferenceDate * 3 : 0
+            Canvas { context, size in
+                let count = 92
+                let mid = size.height / 2
+                for index in 0..<count {
+                    let x = CGFloat(index) / CGFloat(count - 1) * size.width
+                    let wave = abs(sin(Double(index) * 0.57 + phase * 0.12))
+                    let detail = abs(cos(Double(index) * 0.19 + phase * 0.08))
+                    let height = 4 + CGFloat(wave * detail) * (size.height * 0.78)
+                    let rect = CGRect(x: x, y: mid - height / 2, width: 2.2, height: height)
+                    context.fill(Path(roundedRect: rect, cornerRadius: 1.1),
+                                 with: .color(x / size.width <= progress ? .white : .white.opacity(0.28)))
                 }
             }
         }
@@ -229,7 +243,6 @@ private struct PlayerGlassCapsule: ViewModifier {
     private func fallback(_ content: Content) -> some View {
         content
             .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().fill(.white.opacity(0.035)))
             .overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.8))
             .shadow(color: .black.opacity(0.22), radius: 16, y: 7)
     }
