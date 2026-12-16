@@ -45,7 +45,8 @@ struct GlassTabBar: View {
         GeometryReader { geo in
             let width = geo.size.width
             let itemWidth = (width - inset * 2) / CGFloat(max(items.count, 1))
-            let restX = inset + itemWidth * (CGFloat(selection) + 0.5)
+            let selectedIndex = items.firstIndex(where: { $0.id == selection }) ?? 0
+            let restX = inset + itemWidth * (CGFloat(selectedIndex) + 0.5)
             let lensX = touchX ?? restX
             let lensSize = CGSize(width: itemWidth + 16, height: barHeight + 8)
 
@@ -94,13 +95,17 @@ struct GlassTabBar: View {
         .frame(height: barHeight)
         .accessibilityElement()
         .accessibilityLabel("Панель навигации")
-        .accessibilityValue(items.indices.contains(selection) ? items[selection].title : "")
+        .accessibilityValue(items.first(where: { $0.id == selection })?.title ?? "")
         .accessibilityAdjustableAction { direction in
+            guard !items.isEmpty else { return }
+            let current = items.firstIndex(where: { $0.id == selection }) ?? 0
+            let next: Int
             switch direction {
-            case .increment: selection = min(selection + 1, items.count - 1)
-            case .decrement: selection = max(selection - 1, 0)
-            @unknown default: break
+            case .increment: next = min(current + 1, items.count - 1)
+            case .decrement: next = max(current - 1, 0)
+            @unknown default: return
             }
+            selection = items[next].id
         }
     }
 
@@ -131,31 +136,43 @@ struct GlassTabBar: View {
     // MARK: Жест
 
     private func index(for x: CGFloat, itemWidth: CGFloat) -> Int {
+        guard !items.isEmpty, itemWidth > 0 else { return selection }
         let raw = Int((x - inset) / itemWidth)
-        return min(max(raw, 0), items.count - 1)
+        let safeIndex = min(max(raw, 0), items.count - 1)
+        return items[safeIndex].id
+    }
+
+    private func clampedX(_ x: CGFloat, width: CGFloat, itemWidth: CGFloat) -> CGFloat {
+        let minX = inset + itemWidth * 0.5
+        let maxX = max(minX, width - inset - itemWidth * 0.5)
+        return min(max(x, minX), maxX)
     }
 
     private func dragGesture(width: CGFloat, itemWidth: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0)
+        DragGesture(minimumDistance: 0, coordinateSpace: .local)
             .onChanged { value in
-                let minX = inset + itemWidth * 0.5
-                let maxX = width - inset - itemWidth * 0.5
-                let x = min(max(value.location.x, minX), maxX)
+                guard !items.isEmpty, itemWidth > 0 else { return }
+                let x = clampedX(value.location.x, width: width, itemWidth: itemWidth)
+                let idx = index(for: x, itemWidth: itemWidth)
 
                 if touchX == nil {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 }
                 touchX = x
 
-                let idx = index(for: x, itemWidth: itemWidth)
                 if idx != previewIndex {
                     previewIndex = idx
                     UISelectionFeedbackGenerator().selectionChanged()
                 }
             }
             .onEnded { value in
-                let idx = index(for: value.location.x, itemWidth: itemWidth)
-                selection = idx
+                guard !items.isEmpty, itemWidth > 0 else {
+                    touchX = nil
+                    previewIndex = nil
+                    return
+                }
+                let x = clampedX(value.location.x, width: width, itemWidth: itemWidth)
+                selection = index(for: x, itemWidth: itemWidth)
                 touchX = nil
                 previewIndex = nil
             }

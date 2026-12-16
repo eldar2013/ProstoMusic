@@ -1,5 +1,9 @@
 name: iOS Build
 
+concurrency:
+  group: prostomusic-ios-${{ github.ref }}
+  cancel-in-progress: false
+
 on:
   push:
     branches: [main]
@@ -17,12 +21,19 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Install exact app icon
+      - name: Install and validate exact app icon
         run: |
-          curl -L --fail --silent --show-error \
-            'https://raw.githubusercontent.com/eldar2013/ProstoMusic/main/%D0%91%D0%B5%D0%B7%20%D0%BD%D0%B0%D0%B7%D0%B2%D0%B0%D0%BD%D0%B8%D1%8F19_20261216183453.png' \
-            -o ProstoMusic/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-          sips -g pixelWidth -g pixelHeight ProstoMusic/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          set -euo pipefail
+          ICON_SOURCE="Без названия19_20261216183453.png"
+          ICON_TARGET="ProstoMusic/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+          test -s "$ICON_SOURCE"
+          cp "$ICON_SOURCE" "$ICON_TARGET"
+          file "$ICON_TARGET"
+          WIDTH="$(sips -g pixelWidth "$ICON_TARGET" | awk '/pixelWidth/ {print $2}')"
+          HEIGHT="$(sips -g pixelHeight "$ICON_TARGET" | awk '/pixelHeight/ {print $2}')"
+          test "$WIDTH" = "1024"
+          test "$HEIGHT" = "1024"
+          echo "Using app icon: ${WIDTH}x${HEIGHT}"
 
       - name: Generate Xcode project
         run: xcodegen generate
