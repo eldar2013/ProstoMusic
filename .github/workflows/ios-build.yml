@@ -13,10 +13,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
       - name: Install XcodeGen
         run: brew install xcodegen
+
       - name: Generate Xcode project
         run: xcodegen generate
+
       - name: Build for iOS Simulator
         run: |
           xcodebuild \
@@ -26,3 +29,29 @@ jobs:
             -configuration Debug \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Archive for physical iPhone
+        run: |
+          xcodebuild \
+            -project ProstoMusic.xcodeproj \
+            -scheme ProstoMusic \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/ProstoMusic.xcarchive \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Package unsigned IPA for SideStore
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ProstoMusic.xcarchive/Products/Applications/ProstoMusic.app build/ipa/Payload/
+          cd build/ipa
+          /usr/bin/zip -r ../../ProstoMusic-unsigned.ipa Payload
+
+      - name: Upload SideStore IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProstoMusic-unsigned-IPA
+          path: ProstoMusic-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
