@@ -2,17 +2,129 @@ import Foundation
 
 protocol MusicCatalogProviding {
     func featuredTracks() async throws -> [Track]
+    func searchTracks(query: String) async throws -> [Track]
     func randomTrack(from tracks: [Track]) -> Track?
 }
 
-/// Локальный каталог для разработки интерфейса.
-/// Позже его можно заменить сетевым провайдером без изменений экранов.
-struct DemoMusicCatalog: MusicCatalogProviding {
+/// Бесплатный каталог Internet Archive. В выдачу попадают только записи
+/// с явно указанной лицензией CC0 или Creative Commons Attribution 4.0.
+struct InternetArchiveMusicCatalog: MusicCatalogProviding {
+    private let baseURL = URL(string: "https://archive.org")!
+
     func featuredTracks() async throws -> [Track] {
-        Track.preview
+        try await fetchTracks(query: "mediatype:audio AND (licenseurl:*creativecommons.org/publicdomain/zero/1.0* OR licenseurl:*creativecommons.org/licenses/by/4.0*)")
+    }
+
+    func searchTracks(query: String) async throws -> [Track] {
+        let cleaned = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return try await featuredTracks() }
+        let escaped = cleaned.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return try await fetchTracks(
+            query: "mediatype:audio AND (licenseurl:*creativecommons.org/publicdomain/zero/1.0* OR licenseurl:*creativecommons.org/licenses/by/4.0*) AND (title:\"\(escaped)\" OR creator:\"\(escaped)\" OR subject:\"\(escaped)\")"
+        )
     }
 
     func randomTrack(from tracks: [Track]) -> Track? {
         tracks.randomElement()
+    }
+
+    private func fetchTracks(query: String) async throws -> [Track] {
+        var components = URLComponents(url: baseURL.appendingPathComponent("advancedsearch.php"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "q", value: query),
+            URLQueryItem(name: "fl[]", value: "identifier"),
+            URLQueryItem(name: "fl[]", value: "title"),
+            URLQueryItem(name: "fl[]", value: "creator"),
+            URLQueryItem(name: "fl[]", value: "licenseurl"),
+            URLQueryItem(name: "rows", value: "16"),
+            URLQueryItem(name: "page", value: "1"),
+            URLQueryItem(name: "output", value: "json")
+        ]
+        let (data, response) = try await URLSession.shared.data(from: components.url!)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw CatalogError.server
+        }
+        let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let responseObject = root?["response"] as? [String: Any]
+        let docs = responseObject?["docs"] as? [[String: Any]] ?? []
+
+        return await withTaskGroup(of: Track?.self, returning: [Track].self) { group in
+            for doc in docs.prefix(12) {
+                guard let identifier = doc["identifier"] as? String else { continue }
+                group.addTask {
+                    try? await self.loadTrack(identifier: identifier, searchDocument: doc)
+                }
+            }
+
+            var tracks: [Track] = []
+            for await track in group {
+                if let track { tracks.append(track) }
+            }
+            return tracks.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        }
+    }
+
+    private func loadTrack(identifier: String, searchDocument: [String: Any]) async throws -> Track? {
+        let metadataURL = baseURL.appendingPathComponent("metadata").appendingPathComponent(identifier)
+        let (data, response) = try await URLSession.shared.data(from: metadataURL)
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let metadata = root["metadata"] as? [String: Any],
+              let files = root["files"] as? [[String: Any]] else { return nil }
+
+        let license = (metadata["licenseurl"] as? String)
+            ?? (searchDocument["licenseurl"] as? String)
+            ?? ""
+        let allowed = license.contains("creativecommons.org/publicdomain/zero/1.0")
+            || license.contains("creativecommons.org/licenses/by/4.0")
+        guard allowed else { return nil }
+
+        let playable = files.first { file in
+            guard let name = file["name"] as? String,
+                  name.lowercased().hasSuffix(".mp3"),
+                  file["private"] == nil else { return false }
+            let format = (file["format"] as? String ?? "").lowercased()
+            return format.contains("mp3")
+        }
+        guard let file = playable, let filename = file["name"] as? String else { return nil }
+
+        let lengthValue = file["length"] as? String ?? ""
+        let duration = Double(lengthValue) ?? 0
+        guard duration > 15 else { return nil }
+
+        var streamComponents = URLComponents()
+        streamComponents.scheme = "https"
+        streamComponents.host = "archive.org"
+        streamComponents.path = "/download/\(identifier)/\(filename)"
+        guard let streamURL = streamComponents.url else { return nil }
+
+        let title = Self.stringValue(metadata["title"]) ?? Self.stringValue(searchDocument["title"]) ?? "Без названия"
+        let creator = Self.stringValue(metadata["creator"]) ?? Self.stringValue(searchDocument["creator"]) ?? "Неизвестный исполнитель"
+        let album = Self.stringValue(metadata["album"]) ?? ""
+        let artworkURL = URL(string: "https://archive.org/services/img/\(identifier)")
+        let sourceURL = baseURL.appendingPathComponent("details").appendingPathComponent(identifier)
+
+        return Track(
+            id: identifier,
+            title: title,
+            artist: creator,
+            album: album,
+            duration: duration,
+            streamURL: streamURL,
+            artworkURL: artworkURL,
+            licenseURL: license,
+            sourceURL: sourceURL
+        )
+    }
+
+    private static func stringValue(_ value: Any?) -> String? {
+        if let string = value as? String, !string.isEmpty { return string }
+        if let values = value as? [String], let first = values.first { return first }
+        return nil
+    }
+
+    private enum CatalogError: Error {
+        case server
     }
 }
