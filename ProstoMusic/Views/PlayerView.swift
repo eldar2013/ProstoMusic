@@ -174,34 +174,52 @@ private struct CircularEqualizer: View {
     var body: some View {
         GeometryReader { proxy in
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
-                let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 3.2 : 0
+                let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 3.2 : 0.0
                 Canvas { context, size in
-                    let center = CGPoint(x: size.width / 2, y: size.height / 2)
-                    let baseRadius = min(size.width, size.height) * 0.31
-                    for ring in 0..<4 {
-                        var path = Path()
-                        let points = 180
-                        for index in 0...points {
-                            let angle = Double(index) / Double(points) * .pi * 2
-                            let wave = sin(angle * Double(5 + ring) + phase * (ring.isMultiple(of: 2) ? 1 : -0.8))
-                            let detail = cos(angle * 11 - phase * 0.7)
-                            let amplitude = isAnimating ? 5.5 + 7 * wave + 3 * detail : 3 * wave
-                            let radius = baseRadius + CGFloat(ring) * 10 + amplitude
-                            let point = CGPoint(x: center.x + cos(angle) * radius,
-                                                y: center.y + sin(angle) * radius)
-                            if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
-                        }
-                        path.closeSubpath()
-                        context.stroke(path, with: .color([.cyan, .purple, .pink, .orange][ring].opacity(0.85 - Double(ring) * 0.12)),
-                                       lineWidth: ring == 0 ? 2.8 : 1.8)
-                    }
-                    let dot = CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)
-                    context.fill(Path(ellipseIn: dot), with: .color(.white))
+                    drawRings(in: &context, size: size, phase: phase)
                 }
             }
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityLabel("Круговой анимированный эквалайзер")
+    }
+
+    private func drawRings(in context: inout GraphicsContext, size: CGSize, phase: Double) {
+        let center = CGPoint(x: size.width / 2, y: size.height / 2)
+        let baseRadius = min(size.width, size.height) * 0.31
+        let colors: [Color] = [.cyan, .purple, .pink, .orange]
+
+        for ring in 0..<4 {
+            var path = Path()
+            let pointCount = 180
+            let ringColor = colors[ring].opacity(0.85 - Double(ring) * 0.12)
+
+            for index in 0...pointCount {
+                let angle = Double(index) / Double(pointCount) * Double.pi * 2
+                let frequency = Double(5 + ring)
+                let direction = ring.isMultiple(of: 2) ? 1.0 : -0.8
+                let wave = sin(angle * frequency + phase * direction)
+                let detail = cos(angle * 11.0 - phase * 0.7)
+                let amplitude = isAnimating ? 5.5 + 7.0 * wave + 3.0 * detail : 3.0 * wave
+                let radius = baseRadius + CGFloat(ring) * 10.0 + CGFloat(amplitude)
+                let point = CGPoint(
+                    x: center.x + CGFloat(cos(angle)) * radius,
+                    y: center.y + CGFloat(sin(angle)) * radius
+                )
+
+                if index == 0 {
+                    path.move(to: point)
+                } else {
+                    path.addLine(to: point)
+                }
+            }
+
+            path.closeSubpath()
+            context.stroke(path, with: .color(ringColor), lineWidth: ring == 0 ? 2.8 : 1.8)
+        }
+
+        let centerDot = CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)
+        context.fill(Path(ellipseIn: centerDot), with: .color(.white))
     }
 }
 
