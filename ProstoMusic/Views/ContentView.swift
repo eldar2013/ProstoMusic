@@ -16,7 +16,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.285, green: 0.285, blue: 0.285).ignoresSafeArea()
+            Color(red: 0.105, green: 0.105, blue: 0.12).ignoresSafeArea()
 
             Group {
                 switch selectedTab {
@@ -32,7 +32,7 @@ struct ContentView: View {
             GlassTabBar(selection: $selectedTab, items: tabs)
                 .padding(.horizontal, 26)
                 .padding(.bottom, 8)
-                .background(.clear)
+                .background(Color.clear)
         }
         .sheet(isPresented: $showingPlayer) {
             PlayerView(track: selectedTrack)
@@ -40,9 +40,9 @@ struct ContentView: View {
                 .presentationDragIndicator(.hidden)
         }
         .task {
-            if let loaded = try? await catalog.featuredTracks() {
+            if let loaded = try? await catalog.featuredTracks(), !loaded.isEmpty {
                 tracks = loaded
-                if let first = loaded.first { selectedTrack = first }
+                selectedTrack = loaded[0]
             }
         }
     }
@@ -50,24 +50,27 @@ struct ContentView: View {
     private var homeView: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
-                // Горизонтальная лента: карточки непрерывно листаются слева направо.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 18) {
-                        ForEach(tracks) { track in
-                            Button {
-                                selectedTrack = track
-                                showingPlayer = true
-                            } label: {
-                                TrackCard(track: track)
-                            }
-                            .buttonStyle(.plain)
-                        }
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("ProstoMusic")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .tracking(1.4)
+                            .foregroundStyle(.white.opacity(0.55))
+                        Text("Твоя музыка.")
+                            .font(.system(size: 29, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
                     }
-                    .padding(.horizontal, 22)
-                    .padding(.vertical, 12)
+                    Spacer()
                 }
-                .frame(height: 190)
-                .padding(.top, 8)
+                .padding(.horizontal, 24)
+                .padding(.top, 18)
+                .padding(.bottom, 24)
+
+                VStack(spacing: 18) {
+                    MarqueeTrackLane(tracks: tracks, reverse: false, onSelect: openTrack)
+                    MarqueeTrackLane(tracks: tracks, reverse: true, onSelect: openTrack)
+                }
+                .frame(height: 220)
 
                 Spacer(minLength: 18)
 
@@ -76,7 +79,7 @@ struct ContentView: View {
                         .font(.system(size: 43, weight: .semibold, design: .rounded))
                         .tracking(-1.2)
                     Text("Что будем слушать?")
-                        .font(.system(size: 35, weight: .bold, design: .rounded))
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
                         .tracking(-1.3)
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.75)
@@ -85,52 +88,133 @@ struct ContentView: View {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
 
-                Spacer(minLength: 28)
+                Spacer(minLength: 22)
 
-                Button {
-                    if let random = catalog.randomTrack(from: tracks) {
-                        selectedTrack = random
-                        showingPlayer = true
-                    }
-                } label: {
-                    HStack(spacing: 13) {
-                        Image(systemName: "dice.fill")
-                            .font(.system(size: 25, weight: .medium))
-                            .frame(width: 48, height: 48)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Случайная музыка")
-                                .font(.system(size: 17, weight: .semibold))
-                            Text("Выбрать что-нибудь наугад")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.68))
+                HStack {
+                    Button {
+                        if let random = catalog.randomTrack(from: tracks) {
+                            openTrack(random)
                         }
-                        Spacer(minLength: 4)
-                        Image(systemName: "arrow.right")
-                            .font(.system(size: 15, weight: .semibold))
-                            .padding(.trailing, 5)
+                    } label: {
+                        Image(systemName: "dice.fill")
+                            .font(.system(size: 23, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .frame(width: 56, height: 56)
+                            .modifier(HomeGlassCircle())
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .modifier(HomeGlassCapsule())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Случайная песня")
+                    Spacer()
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 28)
-                .padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 22 : 14, 14))
+                .padding(.horizontal, 24)
+                .padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
+
+    private func openTrack(_ track: Track) {
+        selectedTrack = track
+        showingPlayer = true
+    }
 }
 
-private struct HomeGlassCapsule: ViewModifier {
+private struct MarqueeTrackLane: View {
+    let tracks: [Track]
+    let reverse: Bool
+    let onSelect: (Track) -> Void
+
+    private let tileSize: CGFloat = 88
+    private let spacing: CGFloat = 13
+    private let speed: Double = 23
+
+    var body: some View {
+        GeometryReader { geometry in
+            let cycleWidth = CGFloat(max(tracks.count, 1)) * (tileSize + spacing)
+            TimelineView(.animation(minimumInterval: 1.0 / 30)) { timeline in
+                let elapsed = timeline.date.timeIntervalSinceReferenceDate
+                let distance = CGFloat(elapsed * speed).truncatingRemainder(dividingBy: max(cycleWidth, 1))
+                let offset = reverse ? distance - cycleWidth : -distance
+
+                HStack(spacing: spacing) {
+                    ForEach(0..<3, id: \.self) { copy in
+                        HStack(spacing: spacing) {
+                            ForEach(tracks) { track in
+                                Button {
+                                    onSelect(track)
+                                } label: {
+                                    TrackArtwork(track: track, isAnimating: true)
+                                        .frame(width: tileSize, height: tileSize)
+                                        .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
+                                        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous)
+                                            .stroke(.white.opacity(0.16), lineWidth: 0.8))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+                .offset(x: offset)
+                .frame(height: tileSize)
+            }
+            .frame(width: geometry.size.width, height: tileSize, alignment: .leading)
+            .clipped()
+        }
+        .frame(height: tileSize)
+    }
+}
+
+struct TrackArtwork: View {
+    let track: Track
+    var isAnimating: Bool = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
+                let phase = timeline.date.timeIntervalSinceReferenceDate * 2.8
+                let beat = 1 + (isAnimating ? 0.045 * (0.5 + 0.5 * sin(phase)) : 0)
+                ZStack {
+                    LinearGradient(colors: palette, startPoint: .topLeading, endPoint: .bottomTrailing)
+                    Circle()
+                        .fill(.white.opacity(0.23))
+                        .frame(width: proxy.size.width * 0.8)
+                        .offset(x: proxy.size.width * 0.32, y: -proxy.size.height * 0.28)
+                        .blur(radius: 1)
+                    Circle()
+                        .fill(palette.last?.opacity(0.9) ?? .pink)
+                        .frame(width: proxy.size.width * 0.72)
+                        .offset(x: -proxy.size.width * 0.35, y: proxy.size.height * 0.36)
+                        .blur(radius: 2)
+                    Image(systemName: track.symbol)
+                        .font(.system(size: proxy.size.width * 0.40, weight: .light))
+                        .foregroundStyle(.white.opacity(0.96))
+                        .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
+                        .scaleEffect(beat)
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .clipped()
+            }
+        }
+    }
+
+    private var palette: [Color] {
+        switch track.tintName {
+        case "purple": [Color(red: 0.32, green: 0.12, blue: 0.72), .pink, .orange]
+        case "teal": [Color(red: 0.02, green: 0.52, blue: 0.55), .cyan, .blue]
+        case "orange": [Color(red: 0.95, green: 0.30, blue: 0.12), .orange, .yellow]
+        case "blue": [Color(red: 0.08, green: 0.24, blue: 0.72), .purple, .cyan]
+        case "cyan": [Color(red: 0.02, green: 0.48, blue: 0.68), .mint, .blue]
+        default: [.indigo, .purple, .pink]
+        }
+    }
+}
+
+private struct HomeGlassCircle: ViewModifier {
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: Capsule())
-        } else {
-            fallback(content)
-        }
+            content.glassEffect(.regular, in: Circle())
+        } else { fallback(content) }
         #else
         fallback(content)
         #endif
@@ -138,51 +222,10 @@ private struct HomeGlassCapsule: ViewModifier {
 
     private func fallback(_ content: Content) -> some View {
         content
-            .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().fill(.white.opacity(0.035)))
-            .overlay(Capsule().strokeBorder(.white.opacity(0.28), lineWidth: 0.8))
-            .shadow(color: .black.opacity(0.24), radius: 18, y: 8)
-    }
-}
-
-private struct TrackCard: View {
-    let track: Track
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(artColor.opacity(0.24))
-                Circle()
-                    .fill(artColor.opacity(0.36))
-                    .frame(width: 94, height: 94)
-                    .blur(radius: 1)
-                Image(systemName: track.symbol)
-                    .font(.system(size: 40, weight: .light))
-                    .foregroundStyle(.white)
-            }
-            .frame(width: 126, height: 126)
-            Text(track.title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .lineLimit(1)
-            Text(track.artist)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(.white.opacity(0.62))
-                .lineLimit(1)
-        }
-        .frame(width: 126, alignment: .leading)
-    }
-
-    private var artColor: Color {
-        switch track.tintName {
-        case "purple": .purple
-        case "teal": .teal
-        case "orange": .orange
-        case "blue": .blue
-        case "cyan": .cyan
-        default: .indigo
-        }
+            .background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().fill(.white.opacity(0.035)))
+            .overlay(Circle().strokeBorder(.white.opacity(0.32), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.24), radius: 16, y: 7)
     }
 }
 
