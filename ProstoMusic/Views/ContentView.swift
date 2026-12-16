@@ -10,7 +10,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var isSearching = false
     @State private var searchError: String?
-    @State private var favorites: Set<String> = Set(UserDefaults.standard.stringArray(forKey: "favoriteTrackIDs") ?? [])
+    @State private var favoriteLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "favoriteTracks") ?? Data())) ?? []
     private let catalog = InternetArchiveMusicCatalog()
     private let accent = Color(red: 1, green: 0.65, blue: 0.25)
 
@@ -26,7 +26,8 @@ struct ContentView: View {
         (tracks + searchResults).forEach { unique[$0.id] = $0 }
         return Array(unique.values)
     }
-    private var favoriteTracks: [Track] { allKnownTracks.filter { favorites.contains($0.id) } }
+    private var favorites: Set<String> { Set(favoriteLibrary.map(\.id)) }
+    private var favoriteTracks: [Track] { favoriteLibrary }
 
     var body: some View {
         ZStack {
@@ -199,8 +200,8 @@ struct ContentView: View {
     }
 
     private func toggleFavorite(_ track: Track) {
-        if favorites.contains(track.id) { favorites.remove(track.id) } else { favorites.insert(track.id) }
-        UserDefaults.standard.set(Array(favorites), forKey: "favoriteTrackIDs")
+        if favoriteLibrary.contains(where: { $0.id == track.id }) { favoriteLibrary.removeAll { $0.id == track.id } } else { favoriteLibrary.append(track) }
+        if let data = try? JSONEncoder().encode(favoriteLibrary) { UserDefaults.standard.set(data, forKey: "favoriteTracks") }
     }
 
     private func openTrack(_ track: Track) {
