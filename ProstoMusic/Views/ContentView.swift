@@ -1,11 +1,12 @@
 import SwiftUI
 
 struct ContentView: View {
-    @State private var tracks = Track.preview
-    @State private var selectedTrack = Track.preview[0]
+    @State private var tracks: [Track] = []
+    @State private var selectedTrack: Track?
+    @StateObject private var audioPlayer = AudioPlayerService()
     @State private var selectedTab = 0
     @State private var showingPlayer = false
-    private let catalog = DemoMusicCatalog()
+    private let catalog = InternetArchiveMusicCatalog()
 
     private let tabs: [GlassTabItem] = [
         .init(id: 0, title: "Главная", icon: "house.fill"),
@@ -35,14 +36,15 @@ struct ContentView: View {
                 .background(Color.clear)
         }
         .sheet(isPresented: $showingPlayer) {
-            PlayerView(track: selectedTrack)
-                .presentationDetents([.large])
-                .presentationDragIndicator(.hidden)
+            if let selectedTrack {
+                PlayerView(track: selectedTrack, queue: tracks, audioPlayer: audioPlayer)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.hidden)
+            }
         }
         .task {
             if let loaded = try? await catalog.featuredTracks(), !loaded.isEmpty {
                 tracks = loaded
-                selectedTrack = loaded[0]
             }
         }
     }
@@ -66,11 +68,18 @@ struct ContentView: View {
                 .padding(.top, 18)
                 .padding(.bottom, 24)
 
-                VStack(spacing: 18) {
-                    MarqueeTrackLane(tracks: tracks, reverse: false, onSelect: openTrack)
-                    MarqueeTrackLane(tracks: tracks, reverse: true, onSelect: openTrack)
+                if tracks.isEmpty {
+                    ProgressView("Ищем бесплатную музыку…")
+                        .tint(.white)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .frame(height: 220)
+                } else {
+                    VStack(spacing: 18) {
+                        MarqueeTrackLane(tracks: tracks, reverse: false, onSelect: openTrack)
+                        MarqueeTrackLane(tracks: tracks, reverse: true, onSelect: openTrack)
+                    }
+                    .frame(height: 220)
                 }
-                .frame(height: 220)
 
                 Spacer(minLength: 18)
 
@@ -115,6 +124,7 @@ struct ContentView: View {
 
     private func openTrack(_ track: Track) {
         selectedTrack = track
+        audioPlayer.select(track, from: tracks)
         showingPlayer = true
     }
 }
@@ -190,6 +200,15 @@ struct TrackArtwork: View {
                         .foregroundStyle(.white.opacity(0.96))
                         .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
                         .scaleEffect(beat)
+                    if let artworkURL = track.artworkURL {
+                        AsyncImage(url: artworkURL) { image in
+                            image.resizable().scaledToFill()
+                        } placeholder: {
+                            Color.clear
+                        }
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
+                    }
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
                 .clipped()
