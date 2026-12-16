@@ -5,136 +5,249 @@ struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var isPlaying = false
     @State private var showsLyrics = false
-    @State private var progress = 0.18
+    @State private var showsEqualizer = false
+    @State private var progress: Double = 0.18
 
     var body: some View {
-        VStack(spacing: 22) {
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.headline)
-                        .frame(width: 42, height: 42)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-                Spacer()
-                VStack(spacing: 2) {
-                    Text("СЕЙЧАС ИГРАЕТ")
-                        .font(.caption2.weight(.bold))
-                        .tracking(1.4)
-                        .foregroundStyle(.secondary)
-                    Text(track.album)
-                        .font(.caption.weight(.medium))
-                        .lineLimit(1)
-                }
-                Spacer()
-                Button {} label: {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.headline)
-                        .frame(width: 42, height: 42)
-                        .background(.ultraThinMaterial, in: Circle())
-                }
-            }
-            .padding(.top, 12)
+        GeometryReader { geo in
+            VStack(spacing: 0) {
+                header
+                    .padding(.top, 8)
 
-            Spacer(minLength: 4)
+                Spacer(minLength: 10)
 
-            ZStack {
-                RoundedRectangle(cornerRadius: 34, style: .continuous)
-                    .fill(LinearGradient(colors: [artColor.opacity(0.8), artColor.opacity(0.35), .black.opacity(0.8)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Circle()
-                    .stroke(.white.opacity(0.18), lineWidth: 1)
-                    .padding(28)
-                Circle()
-                    .fill(.white.opacity(0.08))
-                    .padding(58)
-                Image(systemName: track.symbol)
-                    .font(.system(size: 94, weight: .ultraLight))
-                    .foregroundStyle(.white)
-                    .symbolEffect(.pulse, isActive: isPlaying)
-            }
-            .aspectRatio(1, contentMode: .fit)
-            .padding(.horizontal, 12)
-            .shadow(color: artColor.opacity(0.25), radius: 28, y: 14)
-
-            VStack(spacing: 5) {
-                Text(track.title).font(.title2.bold()).lineLimit(1)
-                Text(track.artist).font(.subheadline).foregroundStyle(.secondary)
-            }
-
-            VStack(spacing: 8) {
-                Slider(value: $progress)
-                    .tint(.primary)
-                HStack {
-                    Text(timeString(track.duration * progress))
-                    Spacer()
-                    Text(timeString(track.duration))
-                }
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
-            }
-
-            HStack(spacing: 42) {
-                Button {} label: { Image(systemName: "shuffle").font(.title3) }
-                Button {} label: { Image(systemName: "backward.end.fill").font(.title) }
                 Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { isPlaying.toggle() }
+                    withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) {
+                        showsEqualizer.toggle()
+                    }
                 } label: {
-                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                        .font(.title2)
-                        .foregroundStyle(.background)
-                        .frame(width: 68, height: 68)
-                        .background(.primary, in: Circle())
+                    HStack(spacing: 8) {
+                        Image(systemName: showsEqualizer ? "waveform" : "slider.horizontal.3")
+                        Text(showsEqualizer ? "Эквалайзер включён" : "Эквалайзер")
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white.opacity(0.82))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 9)
+                    .modifier(PlayerGlassCapsule())
                 }
-                Button {} label: { Image(systemName: "forward.end.fill").font(.title) }
-                Button {} label: { Image(systemName: "repeat").font(.title3) }
-            }
-            .buttonStyle(.plain)
+                .buttonStyle(.plain)
+                .padding(.bottom, 14)
 
-            Button {
-                withAnimation(.spring()) { showsLyrics.toggle() }
-            } label: {
-                HStack {
-                    Image(systemName: showsLyrics ? "music.note" : "text.alignleft")
-                    Text(showsLyrics ? "Обложка и плеер" : "Текст песни")
-                    Spacer()
-                    Image(systemName: "chevron.up")
+                Button {
+                    withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+                        isPlaying.toggle()
+                    }
+                } label: {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.white)
+                        Image(systemName: track.symbol == "music.note" ? "music.note" : track.symbol)
+                            .font(.system(size: min(geo.size.width * 0.43, 178), weight: .black))
+                            .foregroundStyle(.black)
+                            .symbolEffect(.pulse, isActive: isPlaying)
+                    }
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white.opacity(0.8), lineWidth: 1))
+                    .shadow(color: .black.opacity(0.16), radius: 20, y: 10)
                 }
-                .font(.subheadline.weight(.semibold))
-                .padding(18)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.primary)
+                .buttonStyle(.plain)
+                .padding(.horizontal, 34)
 
-            if showsLyrics {
-                Text("Текст песни появится, когда подключим источник, который предоставляет его на законных основаниях.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                    .padding(.horizontal, 4)
-            }
+                Spacer(minLength: 18)
 
-            Spacer(minLength: 4)
+                VStack(spacing: 4) {
+                    Text(track.title)
+                        .font(.system(size: 29, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    Text(track.artist)
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.65))
+                }
+                .frame(maxWidth: .infinity)
+
+                VStack(spacing: 5) {
+                    WaveformProgress(progress: progress, isPlaying: isPlaying)
+                        .frame(height: 42)
+                        .contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { value in
+                            progress = min(max(value.location.x / max(geo.size.width - 44, 1), 0), 1)
+                        })
+                    HStack {
+                        Text(timeString(track.duration * progress))
+                        Spacer()
+                        Text(timeString(track.duration))
+                    }
+                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.78))
+                }
+                .padding(.top, 20)
+                .padding(.horizontal, 22)
+
+                Spacer(minLength: 16)
+
+                if showsLyrics {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Текст песни")
+                            .font(.system(size: 19, weight: .bold))
+                            .foregroundStyle(.white)
+                        Text("Текст появится после подключения источника, который предоставляет его на законных основаниях.")
+                            .font(.system(size: 14))
+                            .foregroundStyle(.white.opacity(0.62))
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    }
+                    .padding(.horizontal, 24)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                } else {
+                    HStack(spacing: 34) {
+                        Button {} label: { Image(systemName: "shuffle").font(.system(size: 20, weight: .medium)) }
+                        Button {} label: { Image(systemName: "backward.end.fill").font(.system(size: 25)) }
+                        Button {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) { isPlaying.toggle() }
+                        } label: {
+                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                .font(.system(size: 25, weight: .bold))
+                                .foregroundStyle(.black)
+                                .frame(width: 64, height: 64)
+                                .background(.white, in: Circle())
+                        }
+                        Button {} label: { Image(systemName: "forward.end.fill").font(.system(size: 25)) }
+                        Button {} label: { Image(systemName: "repeat").font(.system(size: 20, weight: .medium)) }
+                    }
+                    .foregroundStyle(.white)
+                    .buttonStyle(.plain)
+                }
+
+                Spacer(minLength: 16)
+
+                Button {
+                    withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+                        showsLyrics.toggle()
+                    }
+                } label: {
+                    HStack {
+                        Image(systemName: showsLyrics ? "music.note" : "text.alignleft")
+                            .font(.system(size: 21, weight: .semibold))
+                        Spacer()
+                        Text(showsLyrics ? "Плеер" : "Текст песни")
+                            .font(.system(size: 15, weight: .semibold))
+                        Spacer()
+                        Image(systemName: showsLyrics ? "music.note" : "text.alignleft")
+                            .font(.system(size: 21, weight: .semibold))
+                            .opacity(0)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 24)
+                    .frame(height: 58)
+                    .modifier(PlayerGlassCapsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 24)
+                .padding(.bottom, 12)
+            }
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(red: 0.285, green: 0.285, blue: 0.285).ignoresSafeArea())
         }
-        .padding(.horizontal, 22)
-        .padding(.bottom, 18)
-        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        .preferredColorScheme(.dark)
     }
 
-    private var artColor: Color {
-        switch track.tintName {
-        case "purple": .purple
-        case "teal": .teal
-        case "orange": .orange
-        case "blue": .blue
-        case "cyan": .cyan
-        default: .indigo
+    private var header: some View {
+        HStack(spacing: 12) {
+            Button { dismiss() } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .modifier(PlayerGlassCircle())
+            }
+            Spacer(minLength: 0)
+            Text(track.title)
+                .font(.system(size: 23, weight: .semibold, design: .rounded))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Button {
+                withAnimation(.spring()) { showsEqualizer.toggle() }
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .modifier(PlayerGlassCircle())
+            }
         }
     }
 
     private func timeString(_ seconds: TimeInterval) -> String {
         let value = Int(seconds)
         return String(format: "%d:%02d", value / 60, value % 60)
+    }
+}
+
+private struct WaveformProgress: View {
+    let progress: Double
+    let isPlaying: Bool
+
+    var body: some View {
+        GeometryReader { proxy in
+            TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isPlaying)) { timeline in
+                let phase = isPlaying ? timeline.date.timeIntervalSinceReferenceDate * 3 : 0
+                Canvas { context, size in
+                    let count = 92
+                    let mid = size.height / 2
+                    for index in 0..<count {
+                        let x = CGFloat(index) / CGFloat(count - 1) * size.width
+                        let wave = abs(sin(Double(index) * 0.57 + phase * 0.12))
+                        let detail = abs(cos(Double(index) * 0.19 + phase * 0.08))
+                        let height = 4 + CGFloat(wave * detail) * (size.height * 0.78)
+                        let rect = CGRect(x: x, y: mid - height / 2, width: 2.2, height: height)
+                        context.fill(Path(roundedRect: rect, cornerRadius: 1.1),
+                                     with: .color(x / size.width <= progress ? .white : .white.opacity(0.28)))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct PlayerGlassCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: Capsule())
+        } else { fallback(content) }
+        #else
+        fallback(content)
+        #endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().fill(.white.opacity(0.035)))
+            .overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.22), radius: 16, y: 7)
+    }
+}
+
+private struct PlayerGlassCircle: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular, in: Circle())
+        } else {
+            content.background(.ultraThinMaterial, in: Circle())
+                .overlay(Circle().stroke(.white.opacity(0.3), lineWidth: 0.8))
+        }
+        #else
+        content.background(.ultraThinMaterial, in: Circle())
+            .overlay(Circle().stroke(.white.opacity(0.3), lineWidth: 0.8))
+        #endif
     }
 }
 
