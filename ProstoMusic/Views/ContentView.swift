@@ -11,7 +11,7 @@ struct ContentView: View {
     @State private var isSearching = false
     @State private var searchError: String?
     @State private var favoriteLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "favoriteTracks") ?? Data())) ?? []
-    private let catalog = InternetArchiveMusicCatalog()
+    private let catalog = FreeMusicCatalog()
     private let accent = Color(red: 1, green: 0.65, blue: 0.25)
 
     private let tabs: [GlassTabItem] = [
@@ -56,7 +56,7 @@ struct ContentView: View {
             do {
                 let loaded = try await catalog.featuredTracks()
                 if !loaded.isEmpty { tracks = loaded }
-            } catch { searchError = "Не удалось загрузить каталог. Проверь подключение к интернету." }
+            } catch { searchError = "Не удалось загрузить бесплатные каталоги. Проверь подключение к интернету." }
         }
         .task(id: searchText) {
             let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -68,7 +68,7 @@ struct ContentView: View {
                 let results = try await catalog.searchTracks(query: query)
                 if searchText.trimmingCharacters(in: .whitespacesAndNewlines) == query { searchResults = results }
             } catch {
-                searchError = "Поиск не удался. Для поиска нужен интернет без блокировки archive.org."
+                searchError = "Не удалось выполнить поиск. Проверь подключение к интернету."
                 searchResults = []
             }
             isSearching = false
@@ -130,7 +130,7 @@ struct ContentView: View {
             if isSearching { ProgressView("Ищем в Internet Archive…").tint(.white).foregroundStyle(.white.opacity(0.7)) }
             if let searchError { Text(searchError).font(.footnote).foregroundStyle(.orange) }
             if searchText.isEmpty {
-                Text("Ищи свободно распространяемую музыку. Результаты загружаются из Internet Archive при подключении к сети.")
+                Text("Ищи музыку в Audius и Internet Archive. Доступность отдельных треков зависит от источника.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.55))
             }
             ScrollView {

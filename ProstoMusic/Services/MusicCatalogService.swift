@@ -6,8 +6,120 @@ protocol MusicCatalogProviding {
     func randomTrack(from tracks: [Track]) -> Track?
 }
 
-/// Бесплатный каталог Internet Archive. В выдачу попадают только записи
-/// с явно указанной лицензией CC0 или Creative Commons Attribution 4.0.
+/// Combines public catalogs. A failure in one source does not disable the others.
+struct FreeMusicCatalog: MusicCatalogProviding {
+    private let audius = AudiusMusicCatalog()
+    private let archive = InternetArchiveMusicCatalog()
+
+    func featuredTracks() async throws -> [Track] {
+        async let audiusTracks = try? audius.featuredTracks()
+        async let archiveTracks = try? archive.featuredTracks()
+        return Self.merge((await audiusTracks) ?? [], (await archiveTracks) ?? [])
+    }
+
+    func searchTracks(query: String) async throws -> [Track] {
+        let cleaned = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty else { return try await featuredTracks() }
+        async let audiusTracks = try? audius.searchTracks(query: cleaned)
+        async let archiveTracks = try? archive.searchTracks(query: cleaned)
+        return Self.merge((await audiusTracks) ?? [], (await archiveTracks) ?? [])
+    }
+
+    func randomTrack(from tracks: [Track]) -> Track? {
+        tracks.randomElement()
+    }
+
+    private static func merge(_ first: [Track], _ second: [Track]) -> [Track] {
+        var seen = Set<String>()
+        return (first + second).filter { seen.insert($0.id).inserted }
+    }
+}
+
+/// Audius read-only API integration. The API supports public catalog search and streaming.
+/// No user account or paid subscription is required for these read-only requests.
+struct AudiusMusicCatalog {
+    private let apiRoot = URL(string: "https://api.audius.co/v1")!
+
+    func featuredTracks() async throws -> [Track] {
+        try await fetch(path: "tracks/trending", queryItems: [
+            URLQueryItem(name: "time", value: "week"),
+            URLQueryItem(name: "limit", value: "24")
+        ])
+    }
+
+    func searchTracks(query: String) async throws -> [Track] {
+        try await fetch(path: "tracks/search", queryItems: [
+            URLQueryItem(name: "query", value: query),
+            URLQueryItem(name: "limit", value: "24"),
+            URLQueryItem(name: "sort_method", value: "relevant")
+        ])
+    }
+
+    private func fetch(path: String, queryItems: [URLQueryItem]) async throws -> [Track] {
+        var components = URLComponents(url: apiRoot.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        components.queryItems = queryItems
+        var request = URLRequest(url: components.url!)
+        request.timeoutInterval = 20
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw CatalogError.server
+        }
+
+        let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let records = root?["data"] as? [[String: Any]] ?? []
+        return records.compactMap(makeTrack)
+    }
+
+    private func makeTrack(_ record: [String: Any]) -> Track? {
+        guard let idValue = record["id"] else { return nil }
+        let trackID = String(describing: idValue)
+        guard !trackID.isEmpty,
+              (record["is_streamable"] as? Bool ?? true),
+              let title = record["title"] as? String else { return nil }
+
+        let user = record["user"] as? [String: Any]
+        let artist = (user?["name"] as? String)
+            ?? (user?["handle"] as? String)
+            ?? "Audius artist"
+        let duration = (record["duration"] as? Double)
+            ?? (record["duration"] as? Int).map(Double.init)
+            ?? 0
+
+        var streamComponents = URLComponents(url: apiRoot.appendingPathComponent("tracks").appendingPathComponent(trackID).appendingPathComponent("stream"), resolvingAgainstBaseURL: false)!
+        streamComponents.queryItems = [URLQueryItem(name: "app_name", value: "ProstoMusic")]
+        guard let streamURL = streamComponents.url else { return nil }
+
+        let artwork = record["artwork"] as? [String: Any]
+        let artworkString = (artwork?["_480x480"] as? String)
+            ?? (artwork?["_1000x1000"] as? String)
+            ?? (artwork?["_150x150"] as? String)
+        let artworkURL = artworkString.flatMap(URL.init(string:))
+        let permalink = record["permalink"] as? String
+        let sourceURL = permalink.flatMap(URL.init(string:))
+            ?? URL(string: "https://audius.co")!
+
+        return Track(
+            id: "audius:\(trackID)",
+            title: title,
+            artist: artist,
+            album: "Audius",
+            duration: duration,
+            streamURL: streamURL,
+            artworkURL: artworkURL,
+            licenseURL: "https://audius.co",
+            sourceURL: sourceURL
+        )
+    }
+
+    private enum CatalogError: Error {
+        case server
+    }
+}
+
+/// Free Internet Archive catalog. Only records explicitly marked CC0 or CC BY 4.0
+/// are included in this source's results.
 struct InternetArchiveMusicCatalog: MusicCatalogProviding {
     private let baseURL = URL(string: "https://archive.org")!
 
@@ -89,8 +201,7 @@ struct InternetArchiveMusicCatalog: MusicCatalogProviding {
         }
         guard let file = playable, let filename = file["name"] as? String else { return nil }
 
-        let lengthValue = file["length"] as? String ?? ""
-        let duration = Double(lengthValue) ?? 0
+        let duration = Double(file["length"] as? String ?? "") ?? 0
         guard duration > 15 else { return nil }
 
         var streamComponents = URLComponents()
