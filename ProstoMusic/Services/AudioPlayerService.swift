@@ -189,7 +189,7 @@ final class AudioPlayerService: ObservableObject {
                         var sampleCount = 0
                         for buffer in buffers {
                             guard let data = buffer.mData,
-                                  buffer.mDataByteSize >= MemoryLayout<Float>.size else { continue }
+                                  buffer.mDataByteSize >= UInt32(MemoryLayout<Float>.size) else { continue }
                             let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
                             let samples = data.bindMemory(to: Float.self, capacity: count)
                             for index in 0..<count {

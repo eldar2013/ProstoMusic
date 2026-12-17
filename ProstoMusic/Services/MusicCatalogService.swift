@@ -56,7 +56,7 @@ struct AudiusMusicCatalog {
     }
 
     private func fetch(path: String, queryItems: [URLQueryItem]) async throws -> [Track] {
-        var components = URLComponents(url: apiRoot.appending(path: path), resolvingAgainstBaseURL: false)!
+        var components = URLComponents(url: path.split(separator: "/").reduce(apiRoot) { $0.appendingPathComponent(String($1)) }, resolvingAgainstBaseURL: false)!
         components.queryItems = queryItems
         var request = URLRequest(url: components.url!)
         request.timeoutInterval = 12
@@ -77,7 +77,7 @@ struct AudiusMusicCatalog {
         guard let idValue = record["id"] else { return nil }
         let trackID = String(describing: idValue)
         guard !trackID.isEmpty,
-              (record["is_streamable"] as? Bool ?? true),
+              Self.isStreamable(record["is_streamable"]),
               let title = record["title"] as? String else { return nil }
 
         let user = record["user"] as? [String: Any]
@@ -109,6 +109,15 @@ struct AudiusMusicCatalog {
             licenseURL: "https://audius.co",
             sourceURL: sourceURL
         )
+    }
+
+    private static func isStreamable(_ value: Any?) -> Bool {
+        if let value = value as? Bool { return value }
+        if let value = value as? String {
+            return !["false", "0", "no"].contains(value.lowercased())
+        }
+        if let value = value as? Int { return value != 0 }
+        return true
     }
 
     private static func artworkURL(from value: Any?) -> URL? {
