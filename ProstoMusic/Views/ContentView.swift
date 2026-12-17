@@ -128,7 +128,7 @@ struct ContentView: View {
                                         .font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
                                         .padding(5).background(.black.opacity(0.65), in: Circle()).offset(x: 4, y: 4)
                                 }
-                        }.buttonStyle(.plain).accessibilityLabel("Вернуться к плееру: \\(currentTrack.title)")
+                        }.buttonStyle(.plain).accessibilityLabel("Вернуться к плееру: \(currentTrack.title)")
                     }
                 }.padding(.horizontal, 24).padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
