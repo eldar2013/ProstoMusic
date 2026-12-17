@@ -8,30 +8,33 @@ protocol MusicCatalogProviding {
 
 /// Combines public catalogs. A failure in one source does not disable the others.
 struct FreeMusicCatalog: MusicCatalogProviding {
+    private let soundcloud = SoundCloudMusicCatalog()
     private let audius = AudiusMusicCatalog()
     private let archive = InternetArchiveMusicCatalog()
 
     func featuredTracks() async throws -> [Track] {
+        async let soundcloudTracks = try? soundcloud.featuredTracks()
         async let audiusTracks = try? audius.featuredTracks()
         async let archiveTracks = try? archive.featuredTracks()
-        return Self.merge((await audiusTracks) ?? [], (await archiveTracks) ?? [])
+        return Self.merge((await soundcloudTracks) ?? [], (await audiusTracks) ?? [], (await archiveTracks) ?? [])
     }
 
     func searchTracks(query: String) async throws -> [Track] {
         let cleaned = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return try await featuredTracks() }
+        async let soundcloudTracks = try? soundcloud.searchTracks(query: cleaned)
         async let audiusTracks = try? audius.searchTracks(query: cleaned)
         async let archiveTracks = try? archive.searchTracks(query: cleaned)
-        return Self.merge((await audiusTracks) ?? [], (await archiveTracks) ?? [])
+        return Self.merge((await soundcloudTracks) ?? [], (await audiusTracks) ?? [], (await archiveTracks) ?? [])
     }
 
     func randomTrack(from tracks: [Track]) -> Track? {
         tracks.randomElement()
     }
 
-    private static func merge(_ first: [Track], _ second: [Track]) -> [Track] {
+    private static func merge(_ lists: [Track]...) -> [Track] {
         var seen = Set<String>()
-        return (first + second).filter { seen.insert($0.id).inserted }
+        return lists.flatMap { $0 }.filter { seen.insert($0.id).inserted }
     }
 }
 

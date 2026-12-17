@@ -127,10 +127,10 @@ struct ContentView: View {
                     Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.5)) }
                 }
             }.padding(15).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.12)))
-            if isSearching { ProgressView("Ищем в Internet Archive…").tint(.white).foregroundStyle(.white.opacity(0.7)) }
+            if isSearching { ProgressView("Ищем в SoundCloud, Audius и Internet Archive…").tint(.white).foregroundStyle(.white.opacity(0.7)) }
             if let searchError { Text(searchError).font(.footnote).foregroundStyle(.orange) }
             if searchText.isEmpty {
-                Text("Ищи музыку в Audius и Internet Archive. Доступность отдельных треков зависит от источника.")
+                Text("Ищи музыку в SoundCloud, Audius и Internet Archive. Доступность отдельных треков зависит от источника.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.55))
             }
             ScrollView {
