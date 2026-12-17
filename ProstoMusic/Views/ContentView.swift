@@ -284,7 +284,7 @@ struct ContentView: View {
                     }
                 }
             } catch {
-                searchError = "Не удалось скачать «\\(track.title)»: \\(error.localizedDescription)"
+                searchError = "Не удалось скачать «\(track.title)»: \(error.localizedDescription)"
             }
         }
     }
