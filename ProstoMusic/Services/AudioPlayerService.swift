@@ -1,6 +1,12 @@
 import AVFoundation
 import Combine
 import Foundation
+import MediaToolbox
+
+private final class AudioTapCookie {
+    weak var owner: AudioPlayerService?
+    init(owner: AudioPlayerService) { self.owner = owner }
+}
 
 @MainActor
 final class AudioPlayerService: ObservableObject {
@@ -10,8 +16,11 @@ final class AudioPlayerService: ObservableObject {
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var errorMessage: String?
     @Published private(set) var isDownloading = false
+    @Published private(set) var audioLevel: Double = 0
 
     private let player = AVPlayer()
+    private var audioTap: MTAudioProcessingTap?
+    private var audioMix: AVAudioMix?
     private var queue: [Track] = []
     private var currentIndex = 0
     private var timeObserver: Any?
@@ -127,6 +136,9 @@ final class AudioPlayerService: ObservableObject {
         duration = track.duration
         errorMessage = nil
         player.pause()
+        audioLevel = 0
+        audioTap = nil
+        audioMix = nil
         player.replaceCurrentItem(with: AVPlayerItem(url: track.streamURL))
         observeCurrentItem()
         play()
@@ -135,11 +147,79 @@ final class AudioPlayerService: ObservableObject {
     private func observeCurrentItem() {
         guard let item = player.currentItem else { return }
         itemObserver = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
-            guard item.status == .failed else { return }
-            Task { @MainActor in
-                self?.errorMessage = item.error?.localizedDescription ?? "Не удалось загрузить аудио."
-                self?.isPlaying = false
+            if item.status == .failed {
+                Task { @MainActor in
+                    self?.errorMessage = item.error?.localizedDescription ?? "Не удалось загрузить аудио."
+                    self?.isPlaying = false
+                    self?.audioLevel = 0
+                }
+            } else if item.status == .readyToPlay {
+                Task { @MainActor in
+                    guard let self, self.player.currentItem === item else { return }
+                    self.installAudioMeter(on: item)
+                }
             }
         }
+    }
+
+    private func installAudioMeter(on item: AVPlayerItem) {
+        Task {
+            do {
+                let audioTracks = try await item.asset.loadTracks(withMediaType: .audio)
+                guard let track = audioTracks.first,
+                      player.currentItem === item,
+                      audioTap == nil else { return }
+                let cookie = AudioTapCookie(owner: self)
+                var callbacks = MTAudioProcessingTapCallbacks(
+                    version: kMTAudioProcessingTapCallbacksVersion_0,
+                    clientInfo: UnsafeMutableRawPointer(Unmanaged.passRetained(cookie).toOpaque()),
+                    init: { _, clientInfo, storageOut in storageOut.pointee = clientInfo },
+                    finalize: { tap in
+                        Unmanaged<AudioTapCookie>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).release()
+                    },
+                    prepare: nil,
+                    unprepare: nil,
+                    process: { tap, requestedFrames, _, bufferList, framesOut, flagsOut in
+                        let status = MTAudioProcessingTapGetSourceAudio(tap, requestedFrames, bufferList, flagsOut, nil, framesOut)
+                        guard status == noErr else { return }
+                        let cookie = Unmanaged<AudioTapCookie>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
+                        guard let owner = cookie.owner else { return }
+                        let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
+                        var sumSquares = 0.0
+                        var sampleCount = 0
+                        for buffer in buffers {
+                            guard let data = buffer.mData,
+                                  buffer.mDataByteSize >= MemoryLayout<Float>.size else { continue }
+                            let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
+                            let samples = data.bindMemory(to: Float.self, capacity: count)
+                            for index in 0..<count {
+                                let sample = Double(samples[index])
+                                sumSquares += sample * sample
+                            }
+                            sampleCount += count
+                        }
+                        guard sampleCount > 0 else { return }
+                        let rms = min(sqrt(sumSquares / Double(sampleCount)) * 3.2, 1)
+                        Task { @MainActor in owner.updateAudioLevel(rms) }
+                    }
+                )
+                var unmanagedTap: Unmanaged<MTAudioProcessingTap>?
+                let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &unmanagedTap)
+                guard status == noErr, let tap = unmanagedTap?.takeRetainedValue() else { return }
+                let parameters = AVMutableAudioMixInputParameters(track: track)
+                parameters.audioTapProcessor = tap
+                let mix = AVMutableAudioMix()
+                mix.inputParameters = [parameters]
+                audioTap = tap
+                audioMix = mix
+                item.audioMix = mix
+            } catch {
+                // Metering is optional; playback remains available if a source hides its audio track.
+            }
+        }
+    }
+
+    fileprivate func updateAudioLevel(_ level: Double) {
+        audioLevel = audioLevel * 0.58 + level * 0.42
     }
 }

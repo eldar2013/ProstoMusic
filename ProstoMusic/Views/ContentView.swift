@@ -257,13 +257,27 @@ struct TrackArtwork: View {
                     Circle().fill(palette.last?.opacity(0.9) ?? .pink).frame(width: proxy.size.width * 0.72).offset(x: -proxy.size.width * 0.35, y: proxy.size.height * 0.36).blur(radius: 2)
                     Image(systemName: track.symbol).font(.system(size: proxy.size.width * 0.40, weight: .light)).foregroundStyle(.white.opacity(0.96)).shadow(color: .black.opacity(0.25), radius: 8, y: 4).scaleEffect(beat)
                     if let artworkURL = track.artworkURL {
-                        AsyncImage(url: artworkURL) { image in image.resizable().scaledToFill() } placeholder: { Color.clear }
-                            .frame(width: proxy.size.width, height: proxy.size.height).clipped()
+                        AsyncImage(url: artworkURL) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                artworkFallback
+                            }
+                        }
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped()
                     }
                 }.frame(width: proxy.size.width, height: proxy.size.height).clipped()
             }
         }
     }
+    private var artworkFallback: some View {
+        ZStack {
+            LinearGradient(colors: palette, startPoint: .topLeading, endPoint: .bottomTrailing)
+            Image(systemName: track.symbol).font(.system(size: 42, weight: .light)).foregroundStyle(.white.opacity(0.9))
+        }
+    }
+
     private var palette: [Color] {
         switch track.tintName {
         case "purple": [Color(red: 0.32, green: 0.12, blue: 0.72), .pink, .orange]

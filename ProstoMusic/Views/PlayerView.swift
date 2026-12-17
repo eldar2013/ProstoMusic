@@ -19,7 +19,7 @@ struct PlayerView: View {
 
                 ZStack {
                     if showsEqualizer {
-                        CircularEqualizer(isAnimating: isPlaying)
+                        CircularEqualizer(isAnimating: isPlaying, audioLevel: audioPlayer.audioLevel)
                             .padding(geo.size.width * 0.13)
                             .transition(.scale.combined(with: .opacity))
                     } else {
@@ -177,21 +177,22 @@ struct PlayerView: View {
 
 private struct CircularEqualizer: View {
     let isAnimating: Bool
+    let audioLevel: Double
 
     var body: some View {
         GeometryReader { proxy in
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
-                let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 3.2 : 0.0
+                let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 0.35 : 0.0
                 Canvas { context, size in
-                    drawRings(in: &context, size: size, phase: phase)
+                    drawRings(in: &context, size: size, phase: phase, level: audioLevel)
                 }
             }
         }
         .aspectRatio(1, contentMode: .fit)
-        .accessibilityLabel("Круговой анимированный эквалайзер")
+        .accessibilityLabel("Круговой эквалайзер, реагирующий на уровень аудиосигнала")
     }
 
-    private func drawRings(in context: inout GraphicsContext, size: CGSize, phase: Double) {
+    private func drawRings(in context: inout GraphicsContext, size: CGSize, phase: Double, level: Double) {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         let baseRadius = min(size.width, size.height) * 0.31
         let colors: [Color] = [.cyan, .purple, .pink, .orange]
@@ -207,7 +208,7 @@ private struct CircularEqualizer: View {
                 let direction = ring.isMultiple(of: 2) ? 1.0 : -0.8
                 let wave = sin(angle * frequency + phase * direction)
                 let detail = cos(angle * 11.0 - phase * 0.7)
-                let amplitude = isAnimating ? 5.5 + 7.0 * wave + 3.0 * detail : 3.0 * wave
+                let amplitude = isAnimating ? 2.0 + max(0, level) * (18.0 + 8.0 * wave + 4.0 * detail) : 2.0
                 let radius = baseRadius + CGFloat(ring) * 10.0 + CGFloat(amplitude)
                 let point = CGPoint(
                     x: center.x + CGFloat(cos(angle)) * radius,

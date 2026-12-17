@@ -56,10 +56,11 @@ struct AudiusMusicCatalog {
     }
 
     private func fetch(path: String, queryItems: [URLQueryItem]) async throws -> [Track] {
-        var components = URLComponents(url: apiRoot.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
+        var components = URLComponents(url: apiRoot.appending(path: path), resolvingAgainstBaseURL: false)!
         components.queryItems = queryItems
         var request = URLRequest(url: components.url!)
-        request.timeoutInterval = 20
+        request.timeoutInterval = 12
+        request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await URLSession.shared.data(for: request)
@@ -91,11 +92,8 @@ struct AudiusMusicCatalog {
         streamComponents.queryItems = [URLQueryItem(name: "app_name", value: "ProstoMusic")]
         guard let streamURL = streamComponents.url else { return nil }
 
-        let artwork = record["artwork"] as? [String: Any]
-        let artworkString = (artwork?["_480x480"] as? String)
-            ?? (artwork?["_1000x1000"] as? String)
-            ?? (artwork?["_150x150"] as? String)
-        let artworkURL = artworkString.flatMap(URL.init(string:))
+        let artworkURL = Self.artworkURL(from: record["artwork"])
+            ?? Self.artworkURL(from: user?["profile_picture"])
         let permalink = record["permalink"] as? String
         let sourceURL = permalink.flatMap(URL.init(string:))
             ?? URL(string: "https://audius.co")!
@@ -111,6 +109,24 @@ struct AudiusMusicCatalog {
             licenseURL: "https://audius.co",
             sourceURL: sourceURL
         )
+    }
+
+    private static func artworkURL(from value: Any?) -> URL? {
+        let candidates: [String]
+        if let url = value as? String {
+            candidates = [url]
+        } else if let artwork = value as? [String: Any] {
+            candidates = ["_1000x1000", "original", "_480x480", "large", "_150x150", "small", "url"]
+                .compactMap { artwork[$0] as? String }
+        } else {
+            return nil
+        }
+        for candidate in candidates {
+            guard var components = URLComponents(string: candidate) else { continue }
+            if components.scheme == "http" { components.scheme = "https" }
+            if let url = components.url, url.scheme == "https" { return url }
+        }
+        return nil
     }
 
     private enum CatalogError: Error {
@@ -153,7 +169,10 @@ struct InternetArchiveMusicCatalog: MusicCatalogProviding {
             URLQueryItem(name: "page", value: "1"),
             URLQueryItem(name: "output", value: "json")
         ]
-        let (data, response) = try await URLSession.shared.data(from: components.url!)
+        var request = URLRequest(url: components.url!)
+        request.timeoutInterval = 15
+        request.cachePolicy = .returnCacheDataElseLoad
+        let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else {
             throw CatalogError.server
         }
@@ -179,7 +198,9 @@ struct InternetArchiveMusicCatalog: MusicCatalogProviding {
 
     private func loadTrack(identifier: String, searchDocument: [String: Any]) async throws -> Track? {
         let metadataURL = baseURL.appendingPathComponent("metadata").appendingPathComponent(identifier)
-        let (data, response) = try await URLSession.shared.data(from: metadataURL)
+        var metadataRequest = URLRequest(url: metadataURL)
+        metadataRequest.timeoutInterval = 12
+        let (data, response) = try await URLSession.shared.data(for: metadataRequest)
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let metadata = root["metadata"] as? [String: Any],
@@ -213,7 +234,22 @@ struct InternetArchiveMusicCatalog: MusicCatalogProviding {
         let title = Self.stringValue(metadata["title"]) ?? Self.stringValue(searchDocument["title"]) ?? "Без названия"
         let creator = Self.stringValue(metadata["creator"]) ?? Self.stringValue(searchDocument["creator"]) ?? "Неизвестный исполнитель"
         let album = Self.stringValue(metadata["album"]) ?? ""
-        let artworkURL = URL(string: "https://archive.org/services/img/\(identifier)")
+        let imageFile = files.first { file in
+            guard let name = file["name"] as? String else { return false }
+            let lower = name.lowercased()
+            return ["jpg", "jpeg", "png", "webp"].contains(where: { lower.hasSuffix("." + $0) })
+                && file["private"] == nil
+        }
+        let artworkURL: URL? = {
+            guard let imageName = imageFile?["name"] as? String else {
+                return URL(string: "https://archive.org/services/img/\(identifier)")
+            }
+            var components = URLComponents()
+            components.scheme = "https"
+            components.host = "archive.org"
+            components.path = "/download/\(identifier)/\(imageName)"
+            return components.url
+        }()
         let sourceURL = baseURL.appendingPathComponent("details").appendingPathComponent(identifier)
 
         return Track(
