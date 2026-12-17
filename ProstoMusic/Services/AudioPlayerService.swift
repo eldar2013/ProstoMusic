@@ -107,6 +107,22 @@ final class AudioPlayerService: ObservableObject {
         isPlaying = false
     }
 
+    func stop() {
+        player.pause()
+        player.replaceCurrentItem(with: nil)
+        currentTrack = nil
+        currentTime = 0
+        duration = 0
+        audioLevel = 0
+        isPlaying = false
+        errorMessage = nil
+        itemObserver = nil
+        audioTap = nil
+        audioMix = nil
+        queue = []
+        currentIndex = 0
+    }
+
     func seek(to fraction: Double) {
         guard duration > 0 else { return }
         let seconds = min(max(fraction, 0), 1) * duration

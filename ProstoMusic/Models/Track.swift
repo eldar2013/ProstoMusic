@@ -39,3 +39,12 @@ struct Track: Identifiable, Hashable, Codable {
         self.sourceURL = sourceURL
     }
 }
+
+
+extension Track {
+    func replacingStreamURL(with url: URL) -> Track {
+        Track(id: id, title: title, artist: artist, album: album, duration: duration,
+              symbol: symbol, tintName: tintName, streamURL: url, artworkURL: artworkURL,
+              licenseURL: licenseURL, sourceURL: sourceURL)
+    }
+}

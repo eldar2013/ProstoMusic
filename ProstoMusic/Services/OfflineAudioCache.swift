@@ -19,13 +19,24 @@ actor OfflineAudioCache {
     func localOrDownload(_ track: Track) async throws -> URL {
         if let cached = cachedURL(for: track) { return cached }
         let (temporaryURL, response) = try await URLSession.shared.download(from: track.streamURL)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
             throw URLError(.badServerResponse)
+        }
+        let contentType = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+        guard !contentType.contains("mpegurl"), !contentType.contains("vnd.apple.mpegurl"),
+              contentType.hasPrefix("audio/") || contentType.contains("octet-stream") else {
+            try? FileManager.default.removeItem(at: temporaryURL)
+            throw URLError(.cannotDecodeContentData)
         }
         let destination = cacheDirectory.appendingPathComponent(safeName(track.id) + ".mp3")
         try? FileManager.default.removeItem(at: destination)
         try FileManager.default.moveItem(at: temporaryURL, to: destination)
         return destination
+    }
+
+    func remove(_ track: Track) {
+        guard let file = cachedURL(for: track) else { return }
+        try? FileManager.default.removeItem(at: file)
     }
 
     private func safeName(_ value: String) -> String {

@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var isSearching = false
     @State private var searchError: String?
     @State private var favoriteLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "favoriteTracks") ?? Data())) ?? []
+    @State private var downloadedLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "downloadedTracks") ?? Data())) ?? []
+    @State private var downloadingTrackIDs: Set<String> = []
     private let catalog = FreeMusicCatalog()
     private let accent = Color(red: 1, green: 0.65, blue: 0.25)
 
@@ -112,6 +114,22 @@ struct ContentView: View {
                         Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.white).frame(width: 56, height: 56).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.white.opacity(0.3)))
                     }.buttonStyle(.plain)
                     Spacer()
+                    if let currentTrack = audioPlayer.currentTrack {
+                        Button {
+                            selectedTrack = currentTrack
+                            showingPlayer = true
+                        } label: {
+                            TrackArtwork(track: currentTrack)
+                                .frame(width: 54, height: 54)
+                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(.white.opacity(0.35), lineWidth: 0.8))
+                                .overlay(alignment: .bottomTrailing) {
+                                    Image(systemName: audioPlayer.isPlaying ? "waveform" : "pause.fill")
+                                        .font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                                        .padding(5).background(.black.opacity(0.65), in: Circle()).offset(x: 4, y: 4)
+                                }
+                        }.buttonStyle(.plain).accessibilityLabel("Вернуться к плееру: \\(currentTrack.title)")
+                    }
                 }.padding(.horizontal, 24).padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -174,16 +192,59 @@ struct ContentView: View {
     }
 
     private var settingsView: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "gearshape.fill").font(.system(size: 42)).foregroundStyle(accent)
-            Text("Настройки").font(.largeTitle.bold()).foregroundStyle(.white)
-            Text("Избранное и список песен хранятся локально. Скачанные треки доступны без сети, пока не удалены системой из кэша.")
-                .multilineTextAlignment(.center).foregroundStyle(.white.opacity(0.6)).padding(.horizontal, 28)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                Image(systemName: "gearshape.fill").font(.system(size: 32)).foregroundStyle(accent)
+                Text("Настройки").font(.largeTitle.bold()).foregroundStyle(.white)
+            }
+            Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.white)
+            Text("Песни хранятся в памяти приложения и доступны без интернета.")
+                .font(.footnote).foregroundStyle(.white.opacity(0.55))
+            if downloadedLibrary.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "arrow.down.circle").font(.system(size: 36)).foregroundStyle(.white.opacity(0.4))
+                    Text("Пока нет скачанных песен").font(.headline).foregroundStyle(.white)
+                    Text("Нажми кнопку загрузки слева от песни в каталоге.")
+                        .font(.footnote).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
+                }.frame(maxWidth: .infinity).padding(.top, 30)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 10) {
+                        ForEach(downloadedLibrary) { track in
+                            HStack(spacing: 12) {
+                                TrackArtwork(track: track).frame(width: 54, height: 54)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                Button { playDownloadedTrack(track) } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                                        Text(track.artist).font(.caption).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                                    }.frame(maxWidth: .infinity, alignment: .leading)
+                                }.buttonStyle(.plain)
+                                Button { removeDownload(track) } label: {
+                                    Image(systemName: "trash").foregroundStyle(.red.opacity(0.85)).frame(width: 40, height: 44)
+                                }.buttonStyle(.plain).accessibilityLabel("Удалить скачанную песню")
+                            }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+                        }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }.padding(.horizontal, 22).padding(.top, 22)
     }
 
     private func trackRow(_ track: Track) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
+            Button { downloadTrack(track) } label: {
+                Group {
+                    if downloadingTrackIDs.contains(track.id) {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: downloadedLibrary.contains(where: { $0.id == track.id }) ? "checkmark.circle.fill" : "arrow.down.circle")
+                            .font(.system(size: 21, weight: .semibold)).foregroundStyle(downloadedLibrary.contains(where: { $0.id == track.id }) ? .green : .white.opacity(0.8))
+                    }
+                }.frame(width: 30, height: 44)
+            }.buttonStyle(.plain).disabled(downloadingTrackIDs.contains(track.id) || downloadedLibrary.contains(where: { $0.id == track.id }))
+                .accessibilityLabel("Скачать песню")
             TrackArtwork(track: track).frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 12))
             Button { openTrack(track) } label: {
                 VStack(alignment: .leading, spacing: 4) {
@@ -195,7 +256,6 @@ struct ContentView: View {
                 Image(systemName: favorites.contains(track.id) ? "heart.fill" : "heart")
                     .font(.system(size: 19, weight: .semibold)).foregroundStyle(favorites.contains(track.id) ? accent : .white.opacity(0.7)).frame(width: 40, height: 44)
             }.buttonStyle(.plain).accessibilityLabel(favorites.contains(track.id) ? "Убрать из избранного" : "Добавить в избранное")
-            Button { openTrack(track) } label: { Image(systemName: "play.fill").foregroundStyle(.white).frame(width: 36, height: 40) }.buttonStyle(.plain)
         }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
     }
 
@@ -208,6 +268,45 @@ struct ContentView: View {
         selectedTrack = track
         audioPlayer.select(track, from: allKnownTracks.isEmpty ? tracks : allKnownTracks)
         showingPlayer = true
+    }
+
+    private func downloadTrack(_ track: Track) {
+        guard !downloadedLibrary.contains(where: { $0.id == track.id }) else { return }
+        downloadingTrackIDs.insert(track.id)
+        Task {
+            defer { downloadingTrackIDs.remove(track.id) }
+            do {
+                _ = try await OfflineAudioCache.shared.localOrDownload(track)
+                if !downloadedLibrary.contains(where: { $0.id == track.id }) {
+                    downloadedLibrary.append(track)
+                    if let data = try? JSONEncoder().encode(downloadedLibrary) {
+                        UserDefaults.standard.set(data, forKey: "downloadedTracks")
+                    }
+                }
+            } catch {
+                searchError = "Не удалось скачать «\\(track.title)»: \\(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func playDownloadedTrack(_ track: Track) {
+        Task {
+            guard let localURL = await OfflineAudioCache.shared.cachedURL(for: track) else { return }
+            let localTrack = track.replacingStreamURL(with: localURL)
+            selectedTrack = localTrack
+            audioPlayer.select(localTrack, from: downloadedLibrary.map { $0.replacingStreamURL(with: localURL) })
+            showingPlayer = true
+        }
+    }
+
+    private func removeDownload(_ track: Track) {
+        Task {
+            await OfflineAudioCache.shared.remove(track)
+            downloadedLibrary.removeAll { $0.id == track.id }
+            if let data = try? JSONEncoder().encode(downloadedLibrary) {
+                UserDefaults.standard.set(data, forKey: "downloadedTracks")
+            }
+        }
     }
 }
 

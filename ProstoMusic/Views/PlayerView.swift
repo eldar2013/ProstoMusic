@@ -147,6 +147,16 @@ struct PlayerView: View {
                     .frame(width: 42, height: 42)
                     .modifier(PlayerGlassCircle())
             }
+            Button {
+                audioPlayer.stop()
+                dismiss()
+            } label: {
+                Image(systemName: "stop.fill")
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .modifier(PlayerGlassCircle())
+            }.accessibilityLabel("Остановить и закрыть песню")
             Spacer(minLength: 0)
             Text(track.title)
                 .font(.system(size: 21, weight: .semibold, design: .rounded))
