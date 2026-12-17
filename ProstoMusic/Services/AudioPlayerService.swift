@@ -60,7 +60,7 @@ final class AudioPlayerService: ObservableObject {
             queue = [track]
             currentIndex = 0
         }
-        guard currentTrack?.id != track.id else { return }
+        guard currentTrack?.id != track.id || currentTrack?.streamURL != track.streamURL else { return }
         currentTrack = track
         errorMessage = nil
         isPlaying = false

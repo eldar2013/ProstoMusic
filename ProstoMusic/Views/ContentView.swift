@@ -293,8 +293,14 @@ struct ContentView: View {
         Task {
             guard let localURL = await OfflineAudioCache.shared.cachedURL(for: track) else { return }
             let localTrack = track.replacingStreamURL(with: localURL)
+            var localQueue: [Track] = []
+            for item in downloadedLibrary {
+                if let cachedURL = await OfflineAudioCache.shared.cachedURL(for: item) {
+                    localQueue.append(item.replacingStreamURL(with: cachedURL))
+                }
+            }
             selectedTrack = localTrack
-            audioPlayer.select(localTrack, from: downloadedLibrary.map { $0.replacingStreamURL(with: localURL) })
+            audioPlayer.select(localTrack, from: localQueue.isEmpty ? [localTrack] : localQueue)
             showingPlayer = true
         }
     }
