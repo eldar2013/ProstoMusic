@@ -29,7 +29,7 @@ struct ContentView: View {
         (tracks + searchResults).forEach { unique[$0.id] = $0 }
         return Array(unique.values)
     }
-    private var favorites: Set<String> { Set(favoriteLibrary.map(\.id)) }
+    private var groupedSearchResults: [TrackGroup] { TrackGrouping.group(searchResults) }\n    private var featuredDisplayTracks: [Track] { TrackGrouping.group(tracks).map(\\.primary) }\n    private var favorites: Set<String> { Set(favoriteLibrary.map(\.id)) }
     private var favoriteTracks: [Track] { favoriteLibrary }
 
     var body: some View {
@@ -76,7 +76,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingPlayer) {
             if let selectedTrack {
-                PlayerView(track: selectedTrack, queue: downloadedLibrary + tracks, audioPlayer: audioPlayer,
+                PlayerView(track: selectedTrack, queue: downloadedLibrary + tracks, sourceTracks: allKnownTracks + downloadedLibrary, audioPlayer: audioPlayer,
                            onDownload: downloadTrack, onFavorite: toggleFavorite,
                            isDownloaded: downloadedLibrary.contains(where: { $0.id == selectedTrack.id }),
                            isDownloading: activeDownloads[selectedTrack.id] != nil,
@@ -262,7 +262,7 @@ struct ContentView: View {
         }.padding(.horizontal, 22).padding(.top, 22)
     }
 
-    private func trackRow(_ track: Track, queue: [Track]? = nil) -> some View {
+    private func trackRow(_ track: Track, queue: [Track]? = nil, sourceCount: Int = 1) -> some View {
         HStack(spacing: 10) {
             Button { downloadTrack(track) } label: {
                 Group {
