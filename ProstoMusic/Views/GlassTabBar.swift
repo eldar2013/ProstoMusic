@@ -26,18 +26,18 @@ struct GlassTabBar: View {
             let lensX = touchX ?? restX
             let lensSize = CGSize(width: itemWidth + 12, height: barHeight + 5)
             ZStack {
-                Capsule().fill(.ultraThinMaterial)
-                Capsule().fill(Color.white.opacity(0.035))
-                Capsule().strokeBorder(.white.opacity(0.25), lineWidth: 0.8)
+                Capsule().fill(Color.white.opacity(0.025))
+                    .modifier(TabBarGlassEffect(interactive: false))
+                Capsule().strokeBorder(.white.opacity(0.24), lineWidth: 0.8)
                 itemsRow(itemWidth: itemWidth, active: false)
                 itemsRow(itemWidth: itemWidth, active: true)
                     .scaleEffect(isTouching ? 1.12 : 1.04, anchor: UnitPoint(x: lensX / max(width, 1), y: 0.5))
                     .mask(Capsule().frame(width: lensSize.width, height: lensSize.height).position(x: lensX, y: barHeight / 2))
                 Capsule()
                     .fill(accent.opacity(isTouching ? 0.10 : 0.07))
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.52), accent.opacity(0.32), .white.opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
-                    .shadow(color: accent.opacity(0.16), radius: 8)
+                    .modifier(TabBarGlassEffect(interactive: true))
+                    .overlay(Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.62), accent.opacity(0.38), .white.opacity(0.22)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                    .shadow(color: accent.opacity(0.22), radius: 10)
                     .frame(width: lensSize.width, height: lensSize.height)
                     .position(x: lensX, y: barHeight / 2)
                     .allowsHitTesting(false)
@@ -86,6 +86,33 @@ struct GlassTabBar: View {
             }
         }
         .padding(.horizontal, inset)
+    }
+}
+
+private struct TabBarGlassEffect: ViewModifier {
+    let interactive: Bool
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            if interactive {
+                content.glassEffect(.regular.interactive(), in: Capsule())
+            } else {
+                content.glassEffect(.regular, in: Capsule())
+            }
+        } else {
+            fallback(content)
+        }
+        #else
+        fallback(content)
+        #endif
+    }
+
+    private func fallback(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: Capsule())
+            .overlay(Capsule().strokeBorder(.white.opacity(interactive ? 0.34 : 0.22), lineWidth: 0.8))
+            .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
     }
 }
 
