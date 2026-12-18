@@ -16,6 +16,7 @@ final class AudioPlayerService: ObservableObject {
     @Published private(set) var duration: TimeInterval = 0
     @Published private(set) var errorMessage: String?
     @Published private(set) var isDownloading = false
+    @Published private(set) var isBuffering = false
     @Published private(set) var audioLevel: Double = 0
 
     private let player = AVPlayer()
@@ -25,6 +26,7 @@ final class AudioPlayerService: ObservableObject {
     private var currentIndex = 0
     private var timeObserver: Any?
     private var itemObserver: NSKeyValueObservation?
+    private var timeControlObserver: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
 
     init() {
@@ -37,7 +39,13 @@ final class AudioPlayerService: ObservableObject {
                     self.duration = seconds
                 }
                 self.isPlaying = self.player.timeControlStatus == .playing
+                self.isBuffering = self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate ||
+                    (self.player.currentItem?.status == .unknown && self.currentTrack != nil)
             }
+        }
+        timeControlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
+            let waiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+            Task { @MainActor in self?.isBuffering = waiting }
         }
         endObserver = NotificationCenter.default.addObserver(forName: .AVPlayerItemDidPlayToEndTime, object: nil, queue: .main) { [weak self] notification in
             Task { @MainActor in
@@ -64,6 +72,7 @@ final class AudioPlayerService: ObservableObject {
         currentTrack = track
         errorMessage = nil
         isPlaying = false
+        isBuffering = true
         currentTime = 0
         duration = track.duration
         itemObserver = nil
@@ -95,6 +104,7 @@ final class AudioPlayerService: ObservableObject {
             try AVAudioSession.sharedInstance().setActive(true)
             player.play()
             isPlaying = true
+            isBuffering = true
             errorMessage = nil
         } catch {
             errorMessage = "Не удалось запустить звук: \(error.localizedDescription)"
@@ -105,6 +115,7 @@ final class AudioPlayerService: ObservableObject {
     func pause() {
         player.pause()
         isPlaying = false
+        isBuffering = false
     }
 
     func stop() {
@@ -115,6 +126,7 @@ final class AudioPlayerService: ObservableObject {
         duration = 0
         audioLevel = 0
         isPlaying = false
+        isBuffering = false
         errorMessage = nil
         itemObserver = nil
         audioTap = nil
@@ -150,6 +162,7 @@ final class AudioPlayerService: ObservableObject {
         currentTrack = track
         currentTime = 0
         duration = track.duration
+        isBuffering = true
         errorMessage = nil
         player.pause()
         audioLevel = 0
@@ -167,11 +180,13 @@ final class AudioPlayerService: ObservableObject {
                 Task { @MainActor in
                     self?.errorMessage = item.error?.localizedDescription ?? "Не удалось загрузить аудио."
                     self?.isPlaying = false
+                    self?.isBuffering = false
                     self?.audioLevel = 0
                 }
             } else if item.status == .readyToPlay {
                 Task { @MainActor in
                     guard let self, self.player.currentItem === item else { return }
+                    self.isBuffering = self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate
                     self.installAudioMeter(on: item)
                 }
             }

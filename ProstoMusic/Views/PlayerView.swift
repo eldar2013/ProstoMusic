@@ -4,11 +4,17 @@ struct PlayerView: View {
     let track: Track
     let queue: [Track]
     @ObservedObject var audioPlayer: AudioPlayerService
+    var onDownload: (Track) -> Void = { _ in }
+    var onFavorite: (Track) -> Void = { _ in }
+    var isDownloaded = false
+    var isDownloading = false
+    var isFavorite = false
     @Environment(\.dismiss) private var dismiss
     @State private var showsLyrics = false
     @State private var showsEqualizer = false
 
     private var isPlaying: Bool { audioPlayer.currentTrack?.id == track.id && audioPlayer.isPlaying }
+    private var isLoading: Bool { audioPlayer.currentTrack?.id == track.id && audioPlayer.isBuffering }
     private var progress: Double { audioPlayer.duration > 0 ? audioPlayer.currentTime / audioPlayer.duration : 0 }
 
     var body: some View {
@@ -85,23 +91,42 @@ struct PlayerView: View {
                     .padding(.horizontal, 24)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    HStack(spacing: 34) {
-                        Button {} label: { Image(systemName: "shuffle").font(.system(size: 20, weight: .medium)) }
-                        Button { audioPlayer.playPrevious() } label: { Image(systemName: "backward.end.fill").font(.system(size: 25)) }
+                    HStack(alignment: .center, spacing: 0) {
+                        Button { onDownload(track) } label: {
+                            Group {
+                                if isDownloading { ProgressView().tint(.white) }
+                                else { Image(systemName: isDownloaded ? "checkmark.circle.fill" : "arrow.down.to.line")
+                                    .foregroundStyle(isDownloaded ? .green : .white) }
+                            }.font(.system(size: 22, weight: .semibold)).frame(width: 42, height: 52)
+                        }.disabled(isDownloaded || isDownloading)
+                        Spacer(minLength: 8)
+                        Button {} label: { Image(systemName: "repeat").font(.system(size: 22, weight: .medium)) }
+                        Spacer(minLength: 8)
                         Button {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) { audioPlayer.togglePlayback(track, from: queue) }
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) {
+                                audioPlayer.togglePlayback(track, from: queue)
+                            }
                         } label: {
-                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                .font(.system(size: 25, weight: .bold))
-                                .foregroundStyle(.black)
-                                .frame(width: 64, height: 64)
-                                .background(.white, in: Circle())
+                            ZStack {
+                                Circle().fill(.white).frame(width: 82, height: 82)
+                                if isLoading { ProgressView().tint(.black).scaleEffect(1.25) }
+                                else { Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                    .font(.system(size: 29, weight: .bold)).foregroundStyle(.black) }
+                            }
                         }
-                        Button { audioPlayer.playNext() } label: { Image(systemName: "forward.end.fill").font(.system(size: 25)) }
-                        Button {} label: { Image(systemName: "repeat").font(.system(size: 20, weight: .medium)) }
-                    }
-                    .foregroundStyle(.white)
-                    .buttonStyle(.plain)
+                        Spacer(minLength: 8)
+                        VStack(spacing: 17) {
+                            Button { audioPlayer.playPrevious() } label: { Image(systemName: "backward.end.fill").font(.system(size: 24)) }
+                            Button { audioPlayer.playNext() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }
+                        }
+                        Spacer(minLength: 8)
+                        Button { onFavorite(track) } label: {
+                            Image(systemName: isFavorite ? "heart.fill" : "heart")
+                                .font(.system(size: 25, weight: .semibold))
+                                .foregroundStyle(isFavorite ? Color(red: 1, green: 0.65, blue: 0.25) : .white)
+                                .frame(width: 42, height: 52)
+                        }
+                    }.foregroundStyle(.white).buttonStyle(.plain)
                 }
 
                 Spacer(minLength: 16)

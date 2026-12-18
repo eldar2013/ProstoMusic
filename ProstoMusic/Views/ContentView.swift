@@ -12,7 +12,8 @@ struct ContentView: View {
     @State private var searchError: String?
     @State private var favoriteLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "favoriteTracks") ?? Data())) ?? []
     @State private var downloadedLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "downloadedTracks") ?? Data())) ?? []
-    @State private var downloadingTrackIDs: Set<String> = []
+    @State private var activeDownloads: [String: Track] = [:]
+    @State private var downloadProgress: [String: Double] = [:]
     private let catalog = FreeMusicCatalog()
     private let accent = Color(red: 1, green: 0.65, blue: 0.25)
 
@@ -45,12 +46,36 @@ struct ContentView: View {
         }
         .preferredColorScheme(.dark)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            GlassTabBar(selection: $selectedTab, items: tabs)
-                .padding(.horizontal, 26).padding(.bottom, 8)
+            VStack(alignment: .trailing, spacing: 8) {
+                if let currentTrack = audioPlayer.currentTrack {
+                    Button {
+                        selectedTrack = currentTrack
+                        showingPlayer = true
+                    } label: {
+                        HStack(spacing: 9) {
+                            TrackArtwork(track: currentTrack).frame(width: 42, height: 42)
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(currentTrack.title).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                                Text(currentTrack.artist).font(.caption2).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                            }
+                            if audioPlayer.isBuffering { ProgressView().tint(.white).scaleEffect(0.8) }
+                            else { Image(systemName: audioPlayer.isPlaying ? "waveform" : "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
+                        }.padding(6).padding(.trailing, 5)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .overlay(Capsule().stroke(.white.opacity(0.22), lineWidth: 0.8))
+                    }.buttonStyle(.plain).padding(.trailing, 26)
+                }
+                GlassTabBar(selection: $selectedTab, items: tabs).padding(.horizontal, 26)
+            }.padding(.bottom, 8)
         }
         .sheet(isPresented: $showingPlayer) {
             if let selectedTrack {
-                PlayerView(track: selectedTrack, queue: tracks, audioPlayer: audioPlayer)
+                PlayerView(track: selectedTrack, queue: downloadedLibrary + tracks, audioPlayer: audioPlayer,
+                           onDownload: downloadTrack, onFavorite: toggleFavorite,
+                           isDownloaded: downloadedLibrary.contains(where: { $0.id == selectedTrack.id }),
+                           isDownloading: activeDownloads[selectedTrack.id] != nil,
+                           isFavorite: favorites.contains(selectedTrack.id))
                     .presentationDetents([.large]).presentationDragIndicator(.hidden)
             }
         }
@@ -114,22 +139,6 @@ struct ContentView: View {
                         Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.white).frame(width: 56, height: 56).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.white.opacity(0.3)))
                     }.buttonStyle(.plain)
                     Spacer()
-                    if let currentTrack = audioPlayer.currentTrack {
-                        Button {
-                            selectedTrack = currentTrack
-                            showingPlayer = true
-                        } label: {
-                            TrackArtwork(track: currentTrack)
-                                .frame(width: 54, height: 54)
-                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 13).stroke(.white.opacity(0.35), lineWidth: 0.8))
-                                .overlay(alignment: .bottomTrailing) {
-                                    Image(systemName: audioPlayer.isPlaying ? "waveform" : "pause.fill")
-                                        .font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
-                                        .padding(5).background(.black.opacity(0.65), in: Circle()).offset(x: 4, y: 4)
-                                }
-                        }.buttonStyle(.plain).accessibilityLabel("Вернуться к плееру: \(currentTrack.title)")
-                    }
                 }.padding(.horizontal, 24).padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -198,9 +207,9 @@ struct ContentView: View {
                 Text("Настройки").font(.largeTitle.bold()).foregroundStyle(.white)
             }
             Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.white)
-            Text("Песни хранятся в памяти приложения и доступны без интернета.")
+            Text("Песни хранятся на устройстве и доступны без интернета.")
                 .font(.footnote).foregroundStyle(.white.opacity(0.55))
-            if downloadedLibrary.isEmpty {
+            if downloadedLibrary.isEmpty && activeDownloads.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "arrow.down.circle").font(.system(size: 36)).foregroundStyle(.white.opacity(0.4))
                     Text("Пока нет скачанных песен").font(.headline).foregroundStyle(.white)
@@ -210,6 +219,22 @@ struct ContentView: View {
             } else {
                 ScrollView {
                     LazyVStack(spacing: 10) {
+                        ForEach(activeDownloads.values.sorted { $0.title < $1.title }) { track in
+                            let progress = downloadProgress[track.id] ?? 0
+                            HStack(spacing: 12) {
+                                TrackArtwork(track: track).frame(width: 54, height: 54)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                VStack(alignment: .leading, spacing: 7) {
+                                    Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                                    HStack(spacing: 8) {
+                                        ProgressView(value: progress).tint(accent)
+                                        Text("\(Int(progress * 100))%").font(.caption.monospacedDigit())
+                                            .foregroundStyle(.white.opacity(0.7)).frame(width: 38, alignment: .trailing)
+                                    }
+                                    Text("Скачивание…").font(.caption2).foregroundStyle(.white.opacity(0.5))
+                                }
+                            }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+                        }
                         ForEach(downloadedLibrary) { track in
                             HStack(spacing: 12) {
                                 TrackArtwork(track: track).frame(width: 54, height: 54)
@@ -236,14 +261,14 @@ struct ContentView: View {
         HStack(spacing: 10) {
             Button { downloadTrack(track) } label: {
                 Group {
-                    if downloadingTrackIDs.contains(track.id) {
+                    if activeDownloads[track.id] != nil {
                         ProgressView().tint(.white)
                     } else {
                         Image(systemName: downloadedLibrary.contains(where: { $0.id == track.id }) ? "checkmark.circle.fill" : "arrow.down.circle")
                             .font(.system(size: 21, weight: .semibold)).foregroundStyle(downloadedLibrary.contains(where: { $0.id == track.id }) ? .green : .white.opacity(0.8))
                     }
                 }.frame(width: 30, height: 44)
-            }.buttonStyle(.plain).disabled(downloadingTrackIDs.contains(track.id) || downloadedLibrary.contains(where: { $0.id == track.id }))
+            }.buttonStyle(.plain).disabled(activeDownloads[track.id] != nil || downloadedLibrary.contains(where: { $0.id == track.id }))
                 .accessibilityLabel("Скачать песню")
             TrackArtwork(track: track).frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 12))
             Button { openTrack(track) } label: {
@@ -271,12 +296,19 @@ struct ContentView: View {
     }
 
     private func downloadTrack(_ track: Track) {
-        guard !downloadedLibrary.contains(where: { $0.id == track.id }) else { return }
-        downloadingTrackIDs.insert(track.id)
+        guard !downloadedLibrary.contains(where: { $0.id == track.id }),
+              activeDownloads[track.id] == nil else { return }
+        activeDownloads[track.id] = track
+        downloadProgress[track.id] = 0
         Task {
-            defer { downloadingTrackIDs.remove(track.id) }
+            defer {
+                activeDownloads.removeValue(forKey: track.id)
+                downloadProgress.removeValue(forKey: track.id)
+            }
             do {
-                _ = try await OfflineAudioCache.shared.localOrDownload(track)
+                _ = try await OfflineAudioCache.shared.localOrDownload(track) { value in
+                    Task { @MainActor in downloadProgress[track.id] = value }
+                }
                 if !downloadedLibrary.contains(where: { $0.id == track.id }) {
                     downloadedLibrary.append(track)
                     if let data = try? JSONEncoder().encode(downloadedLibrary) {

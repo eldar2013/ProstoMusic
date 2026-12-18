@@ -1,5 +1,69 @@
 import Foundation
 
+private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
+    private let destination: URL
+    private let progressHandler: @Sendable (Double) -> Void
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<URL, Error>?
+    private var session: URLSession?
+
+    init(destination: URL, progress: @escaping @Sendable (Double) -> Void) {
+        self.destination = destination
+        self.progressHandler = progress
+    }
+
+    func download(from url: URL) async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+            self.session = session
+            session.downloadTask(with: url).resume()
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didWriteData bytesWritten: Int64, totalBytesWritten: Int64,
+                    totalBytesExpectedToWrite: Int64) {
+        guard totalBytesExpectedToWrite > 0 else { return }
+        progressHandler(min(max(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite), 0), 1))
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+                    didFinishDownloadingTo location: URL) {
+        guard let response = downloadTask.response as? HTTPURLResponse, response.statusCode == 200 else {
+            finish(.failure(URLError(.badServerResponse))); return
+        }
+        let type = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
+        guard !type.contains("mpegurl"), !type.contains("vnd.apple.mpegurl"),
+              type.hasPrefix("audio/") || type.contains("octet-stream") else {
+            finish(.failure(URLError(.cannotDecodeContentData))); return
+        }
+        do {
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.moveItem(at: location, to: destination)
+            progressHandler(1)
+            finish(.success(destination))
+        } catch { finish(.failure(error)) }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { finish(.failure(error)) }
+    }
+
+    private func finish(_ result: Result<URL, Error>) {
+        lock.lock()
+        let continuation = self.continuation
+        self.continuation = nil
+        let session = self.session
+        self.session = nil
+        lock.unlock()
+        guard let continuation else { return }
+        session?.finishTasksAndInvalidate()
+        continuation.resume(with: result)
+    }
+}
+
 actor OfflineAudioCache {
     static let shared = OfflineAudioCache()
     private let folderName = "ProstoMusicAudio"
@@ -16,22 +80,11 @@ actor OfflineAudioCache {
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
 
-    func localOrDownload(_ track: Track) async throws -> URL {
-        if let cached = cachedURL(for: track) { return cached }
-        let (temporaryURL, response) = try await URLSession.shared.download(from: track.streamURL)
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-            throw URLError(.badServerResponse)
-        }
-        let contentType = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-        guard !contentType.contains("mpegurl"), !contentType.contains("vnd.apple.mpegurl"),
-              contentType.hasPrefix("audio/") || contentType.contains("octet-stream") else {
-            try? FileManager.default.removeItem(at: temporaryURL)
-            throw URLError(.cannotDecodeContentData)
-        }
+    func localOrDownload(_ track: Track,
+                         progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
+        if let cached = cachedURL(for: track) { progress(1); return cached }
         let destination = cacheDirectory.appendingPathComponent(safeName(track.id) + ".mp3")
-        try? FileManager.default.removeItem(at: destination)
-        try FileManager.default.moveItem(at: temporaryURL, to: destination)
-        return destination
+        return try await AudioDownloadDelegate(destination: destination, progress: progress).download(from: track.streamURL)
     }
 
     func remove(_ track: Track) {
