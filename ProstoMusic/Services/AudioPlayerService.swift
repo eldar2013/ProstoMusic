@@ -39,8 +39,7 @@ final class AudioPlayerService: ObservableObject {
                     self.duration = seconds
                 }
                 self.isPlaying = self.player.timeControlStatus == .playing
-                self.isBuffering = self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate ||
-                    (self.player.currentItem?.status == .unknown && self.currentTrack != nil)
+                self.isBuffering = self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate
             }
         }
         timeControlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
@@ -72,7 +71,7 @@ final class AudioPlayerService: ObservableObject {
         currentTrack = track
         errorMessage = nil
         isPlaying = false
-        isBuffering = true
+        isBuffering = false
         currentTime = 0
         duration = track.duration
         itemObserver = nil
