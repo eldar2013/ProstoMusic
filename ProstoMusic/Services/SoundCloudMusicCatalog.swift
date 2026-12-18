@@ -82,7 +82,8 @@ struct SoundCloudMusicCatalog {
         let candidates = transcodings.filter { item in
             guard let format = item["format"] as? [String: Any],
                   let protocolName = format["protocol"] as? String else { return false }
-            return ["progressive", "hls"].contains(protocolName.lowercased())
+            // Offline downloads need a complete media file, not an HLS playlist.
+            return protocolName.lowercased() == "progressive"
                 && (item["url"] as? String)?.hasPrefix("https://") == true
                 && item["snipped"] as? Bool != true
         }.sorted { lhs, rhs in
