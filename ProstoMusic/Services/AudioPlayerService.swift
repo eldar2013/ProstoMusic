@@ -24,6 +24,7 @@ final class AudioPlayerService: ObservableObject {
     private var audioMix: AVAudioMix?
     private var queue: [Track] = []
     private var currentIndex = 0
+    private var shufflesQueue = false
     private var timeObserver: Any?
     private var itemObserver: NSKeyValueObservation?
     private var timeControlObserver: NSKeyValueObservation?
@@ -59,7 +60,8 @@ final class AudioPlayerService: ObservableObject {
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
     }
 
-    func select(_ track: Track, from tracks: [Track]) {
+    func select(_ track: Track, from tracks: [Track], shuffle: Bool = false) {
+        shufflesQueue = shuffle
         if let index = tracks.firstIndex(where: { $0.id == track.id }) {
             queue = tracks
             currentIndex = index
@@ -80,9 +82,9 @@ final class AudioPlayerService: ObservableObject {
         observeCurrentItem()
     }
 
-    func togglePlayback(_ track: Track, from tracks: [Track]) {
+    func togglePlayback(_ track: Track, from tracks: [Track], shuffle: Bool = false) {
         if currentTrack?.id != track.id {
-            select(track, from: tracks)
+            select(track, from: tracks, shuffle: shuffle)
         }
         if isPlaying || player.timeControlStatus == .playing {
             pause()
@@ -132,6 +134,7 @@ final class AudioPlayerService: ObservableObject {
         audioMix = nil
         queue = []
         currentIndex = 0
+        shufflesQueue = false
     }
 
     func seek(to fraction: Double) {
@@ -143,8 +146,24 @@ final class AudioPlayerService: ObservableObject {
 
     func playNext() {
         guard !queue.isEmpty else { return }
-        currentIndex = (currentIndex + 1) % queue.count
+        if shufflesQueue, queue.count > 1 {
+            let candidates = queue.indices.filter { $0 != currentIndex }
+            currentIndex = candidates.randomElement() ?? currentIndex
+        } else {
+            currentIndex = (currentIndex + 1) % queue.count
+        }
         loadQueueTrack(queue[currentIndex])
+    }
+
+    func restartCurrentTrack() {
+        guard currentTrack != nil, player.currentItem != nil else { return }
+        player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+            guard finished else { return }
+            Task { @MainActor in
+                self?.currentTime = 0
+                self?.play()
+            }
+        }
     }
 
     func playPrevious() {
