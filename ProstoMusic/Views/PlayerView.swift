@@ -188,6 +188,7 @@ struct PlayerView: View {
                         ForEach(matchingSources) { source in
                             Button {
                                 audioPlayer.select(source, from: queue + sourceTracks)
+                                audioPlayer.play()
                                 showsSources = false
                             } label: {
                                 HStack(spacing: 12) {
