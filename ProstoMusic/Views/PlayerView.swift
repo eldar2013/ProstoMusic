@@ -100,7 +100,9 @@ struct PlayerView: View {
                             }.font(.system(size: 22, weight: .semibold)).frame(width: 42, height: 52)
                         }.disabled(isDownloaded || isDownloading)
                         Spacer(minLength: 8)
-                        Button {} label: { Image(systemName: "repeat").font(.system(size: 22, weight: .medium)) }
+                        Button { audioPlayer.restartCurrentTrack() } label: { Image(systemName: "repeat").font(.system(size: 22, weight: .medium)) }
+                            .accessibilityLabel("Начать песню заново")
+                            .accessibilityHint("Перематывает текущую песню в начало и запускает её снова")
                         Spacer(minLength: 8)
                         Button {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) {
