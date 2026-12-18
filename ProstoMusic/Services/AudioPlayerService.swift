@@ -25,6 +25,8 @@ final class AudioPlayerService: ObservableObject {
     private var queue: [Track] = []
     private var currentIndex = 0
     private var shufflesQueue = false
+    private var shuffleHistory: [Track] = []
+    private var shuffleHistoryIndex = -1
     private var timeObserver: Any?
     private var itemObserver: NSKeyValueObservation?
     private var timeControlObserver: NSKeyValueObservation?
@@ -68,6 +70,8 @@ final class AudioPlayerService: ObservableObject {
 
     func select(_ track: Track, from tracks: [Track], shuffle: Bool = false) {
         shufflesQueue = shuffle
+        shuffleHistory = shuffle ? [track] : []
+        shuffleHistoryIndex = shuffle ? 0 : -1
         retriedTrackIDs.remove(track.id)
         if let index = tracks.firstIndex(where: { $0.id == track.id }) {
             queue = tracks
@@ -142,6 +146,8 @@ final class AudioPlayerService: ObservableObject {
         queue = []
         currentIndex = 0
         shufflesQueue = false
+        shuffleHistory = []
+        shuffleHistoryIndex = -1
     }
 
     func seek(to fraction: Double) {
@@ -154,11 +160,20 @@ final class AudioPlayerService: ObservableObject {
     func playNext() {
         guard !queue.isEmpty else { return }
         if shufflesQueue, queue.count > 1 {
-            let candidates = queue.indices.filter { $0 != currentIndex }
-            currentIndex = candidates.randomElement() ?? currentIndex
-        } else {
-            currentIndex = (currentIndex + 1) % queue.count
+            if shuffleHistoryIndex + 1 < shuffleHistory.count {
+                shuffleHistoryIndex += 1
+                loadQueueTrack(shuffleHistory[shuffleHistoryIndex])
+                return
+            }
+            let candidates = queue.filter { $0.id != currentTrack?.id }
+            guard let next = candidates.randomElement() else { return }
+            shuffleHistory = Array(shuffleHistory.prefix(shuffleHistoryIndex + 1))
+            shuffleHistory.append(next)
+            shuffleHistoryIndex = shuffleHistory.count - 1
+            loadQueueTrack(next)
+            return
         }
+        currentIndex = (currentIndex + 1) % queue.count
         loadQueueTrack(queue[currentIndex])
     }
 
@@ -174,6 +189,15 @@ final class AudioPlayerService: ObservableObject {
     }
 
     func playPrevious() {
+        if shufflesQueue {
+            guard shuffleHistoryIndex > 0 else {
+                seek(to: 0)
+                return
+            }
+            shuffleHistoryIndex -= 1
+            loadQueueTrack(shuffleHistory[shuffleHistoryIndex])
+            return
+        }
         if currentTime > 3 {
             seek(to: 0)
             return
