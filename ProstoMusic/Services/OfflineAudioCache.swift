@@ -80,7 +80,7 @@ actor OfflineAudioCache {
     }
 
     func cachedURL(for track: Track) -> URL? {
-        let file = cacheDirectory.appendingPathComponent(safeName(track.id) + ".audio")
+        let file = cacheDirectory.appendingPathComponent(safeName(track.id) + ".mp3")
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
 
