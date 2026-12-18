@@ -134,28 +134,42 @@ struct PlayerView: View {
 
                 Spacer(minLength: 16)
 
-                Button {
-                    withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
-                        showsLyrics.toggle()
+                HStack(spacing: 10) {
+                    Button {
+                        withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+                            showsLyrics.toggle()
+                        }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: showsLyrics ? "music.note" : "text.alignleft")
+                                .font(.system(size: 18, weight: .semibold))
+                            Spacer()
+                            Text(showsLyrics ? "Плеер" : "Текст песни")
+                                .font(.system(size: 15, weight: .semibold))
+                            Spacer()
+                            Image(systemName: "text.alignleft").opacity(0)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .frame(height: 56)
+                        .modifier(PlayerGlassCapsule())
                     }
-                } label: {
-                    HStack {
-                        Image(systemName: showsLyrics ? "music.note" : "text.alignleft")
-                            .font(.system(size: 21, weight: .semibold))
-                        Spacer()
-                        Text(showsLyrics ? "Плеер" : "Текст песни")
-                            .font(.system(size: 15, weight: .semibold))
-                        Spacer()
-                        Image(systemName: showsLyrics ? "music.note" : "text.alignleft")
-                            .font(.system(size: 21, weight: .semibold))
-                            .opacity(0)
+                    .buttonStyle(.plain)
+
+                    Button { showsSources = true } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: "square.stack.3d.up")
+                                .font(.system(size: 18, weight: .semibold))
+                            Text("Источники")
+                                .font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundStyle(.white)
+                        .frame(width: 92, height: 56)
+                        .modifier(PlayerGlassCapsule())
                     }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 24)
-                    .frame(height: 58)
-                    .modifier(PlayerGlassCapsule())
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Показать источники этой песни")
                 }
-                .buttonStyle(.plain)
                 .padding(.horizontal, 24)
                 .padding(.bottom, 12)
             }
