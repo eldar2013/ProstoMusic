@@ -45,6 +45,11 @@ struct ContentView: View {
             }
         }
         .preferredColorScheme(.dark)
+        .onAppear {
+            audioPlayer.setStreamURLRefresher { track in
+                await catalog.refreshedTrack(track)
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(alignment: .trailing, spacing: 8) {
                 if let currentTrack = audioPlayer.currentTrack {
