@@ -13,8 +13,9 @@ struct PlayerView: View {
     @State private var showsLyrics = false
     @State private var showsEqualizer = false
 
-    private var isPlaying: Bool { audioPlayer.currentTrack?.id == track.id && audioPlayer.isPlaying }
-    private var isLoading: Bool { audioPlayer.currentTrack?.id == track.id && audioPlayer.isBuffering }
+    private var displayedTrack: Track { audioPlayer.currentTrack ?? track }
+    private var isPlaying: Bool { audioPlayer.currentTrack?.id == displayedTrack.id && audioPlayer.isPlaying }
+    private var isLoading: Bool { audioPlayer.currentTrack?.id == displayedTrack.id && audioPlayer.isBuffering }
     private var progress: Double { audioPlayer.duration > 0 ? audioPlayer.currentTime / audioPlayer.duration : 0 }
 
     var body: some View {
@@ -29,7 +30,7 @@ struct PlayerView: View {
                             .padding(geo.size.width * 0.13)
                             .transition(.scale.combined(with: .opacity))
                     } else {
-                        TrackArtwork(track: track, isAnimating: isPlaying)
+                        TrackArtwork(track: displayedTrack, isAnimating: isPlaying)
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.35), lineWidth: 0.8))
@@ -43,12 +44,12 @@ struct PlayerView: View {
                 Spacer(minLength: 20)
 
                 VStack(spacing: 5) {
-                    Text(track.title)
+                    Text(displayedTrack.title)
                         .font(.system(size: 29, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
-                    Text(track.artist)
+                    Text(displayedTrack.artist)
                         .font(.system(size: 16, weight: .medium))
                         .foregroundStyle(.white.opacity(0.65))
                 }
@@ -64,7 +65,7 @@ struct PlayerView: View {
                     HStack {
                         Text(timeString(audioPlayer.currentTime))
                         Spacer()
-                        Text(timeString(audioPlayer.duration > 0 ? audioPlayer.duration : track.duration))
+                        Text(timeString(audioPlayer.duration > 0 ? audioPlayer.duration : displayedTrack.duration))
                     }
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
                     .foregroundStyle(.white.opacity(0.78))
@@ -92,7 +93,7 @@ struct PlayerView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     HStack(alignment: .center, spacing: 0) {
-                        Button { onDownload(track) } label: {
+                        Button { onDownload(displayedTrack) } label: {
                             Group {
                                 if isDownloading { ProgressView().tint(.white) }
                                 else { Image(systemName: isDownloaded ? "checkmark.circle.fill" : "arrow.down.to.line")
@@ -106,7 +107,7 @@ struct PlayerView: View {
                         Spacer(minLength: 8)
                         Button {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.62)) {
-                                audioPlayer.togglePlayback(track, from: queue)
+                                audioPlayer.togglePlayback(displayedTrack, from: queue)
                             }
                         } label: {
                             ZStack {
@@ -122,7 +123,7 @@ struct PlayerView: View {
                             Button { audioPlayer.playNext() } label: { Image(systemName: "forward.end.fill").font(.system(size: 24)) }
                         }
                         Spacer(minLength: 8)
-                        Button { onFavorite(track) } label: {
+                        Button { onFavorite(displayedTrack) } label: {
                             Image(systemName: isFavorite ? "heart.fill" : "heart")
                                 .font(.system(size: 25, weight: .semibold))
                                 .foregroundStyle(isFavorite ? Color(red: 1, green: 0.65, blue: 0.25) : .white)
