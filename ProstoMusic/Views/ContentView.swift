@@ -29,7 +29,9 @@ struct ContentView: View {
         (tracks + searchResults).forEach { unique[$0.id] = $0 }
         return Array(unique.values)
     }
-    private var groupedSearchResults: [TrackGroup] { TrackGrouping.group(searchResults) }\n    private var featuredDisplayTracks: [Track] { TrackGrouping.group(tracks).map(\\.primary) }\n    private var favorites: Set<String> { Set(favoriteLibrary.map(\.id)) }
+    private var groupedSearchResults: [TrackGroup] { TrackGrouping.group(searchResults) }
+    private var featuredDisplayTracks: [Track] { TrackGrouping.group(tracks).map(\.primary) }
+    private var favorites: Set<String> { Set(favoriteLibrary.map(\.id)) }
     private var favoriteTracks: [Track] { favoriteLibrary }
 
     var body: some View {
@@ -167,8 +169,8 @@ struct ContentView: View {
             }
             ScrollView {
                 LazyVStack(spacing: 10) {
-                    ForEach(searchResults) { track in
-                        trackRow(track, queue: searchResults)
+                    ForEach(groupedSearchResults) { group in
+                        trackRow(group.primary, queue: searchResults, sourceCount: group.sourceCount)
                     }
                 }
             }
@@ -280,6 +282,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
                     Text(track.artist).font(.caption).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                    if sourceCount > 1 { Text("\(sourceCount) источника").font(.caption2.weight(.semibold)).foregroundStyle(accent) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.buttonStyle(.plain)
             Button { toggleFavorite(track) } label: {
