@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var isSearching = false
     @State private var searchError: String?
+    @State private var downloadError: String?
     @State private var favoriteLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "favoriteTracks") ?? Data())) ?? []
     @State private var downloadedLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "downloadedTracks") ?? Data())) ?? []
     @State private var activeDownloads: [String: Track] = [:]
@@ -214,6 +215,7 @@ struct ContentView: View {
                 Text("Настройки").font(.largeTitle.bold()).foregroundStyle(.white)
             }
             Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.white)
+            if let downloadError { Text(downloadError).font(.footnote).foregroundStyle(.orange) }
             Text("Песни хранятся на устройстве и доступны без интернета.")
                 .font(.footnote).foregroundStyle(.white.opacity(0.55))
             if downloadedLibrary.isEmpty && activeDownloads.isEmpty {
@@ -301,6 +303,7 @@ struct ContentView: View {
         selectedTrack = track
         let playbackQueue = queue ?? [track]
         audioPlayer.select(track, from: playbackQueue, shuffle: shuffle)
+        audioPlayer.play()
         showingPlayer = true
     }
 
@@ -342,6 +345,7 @@ struct ContentView: View {
             }
             selectedTrack = localTrack
             audioPlayer.select(localTrack, from: localQueue.isEmpty ? [localTrack] : localQueue)
+            audioPlayer.play()
             showingPlayer = true
         }
     }
