@@ -34,8 +34,12 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
             finish(.failure(URLError(.badServerResponse))); return
         }
         let type = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-        guard !type.contains("mpegurl"), !type.contains("vnd.apple.mpegurl"),
-              type.hasPrefix("audio/") || type.contains("octet-stream") else {
+        let isAudio = type.hasPrefix("audio/")
+            || type.contains("octet-stream")
+            || type.contains("application/ogg")
+            || type.contains("application/mp4")
+        let isPlaylist = type.contains("mpegurl") || type.contains("x-mpegurl")
+        guard isAudio, !isPlaylist else {
             finish(.failure(URLError(.cannotDecodeContentData))); return
         }
         do {
@@ -76,7 +80,7 @@ actor OfflineAudioCache {
     }
 
     func cachedURL(for track: Track) -> URL? {
-        let file = cacheDirectory.appendingPathComponent(safeName(track.id) + ".mp3")
+        let file = cacheDirectory.appendingPathComponent(safeName(track.id) + ".audio")
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
 
