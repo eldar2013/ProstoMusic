@@ -3,6 +3,7 @@ import SwiftUI
 struct PlayerView: View {
     let track: Track
     let queue: [Track]
+    let sourceTracks: [Track]
     @ObservedObject var audioPlayer: AudioPlayerService
     var onDownload: (Track) -> Void = { _ in }
     var onFavorite: (Track) -> Void = { _ in }
@@ -12,11 +13,13 @@ struct PlayerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var showsLyrics = false
     @State private var showsEqualizer = false
+    @State private var showsSources = false
 
     private var displayedTrack: Track { audioPlayer.currentTrack ?? track }
     private var isPlaying: Bool { audioPlayer.currentTrack?.id == displayedTrack.id && audioPlayer.isPlaying }
     private var isLoading: Bool { audioPlayer.currentTrack?.id == displayedTrack.id && audioPlayer.isBuffering }
     private var progress: Double { audioPlayer.duration > 0 ? audioPlayer.currentTime / audioPlayer.duration : 0 }
+    private var matchingSources: [Track] { TrackGrouping.matching(displayedTrack, in: sourceTracks + queue + [displayedTrack]) }
 
     var body: some View {
         GeometryReader { geo in
@@ -178,6 +181,54 @@ struct PlayerView: View {
             .background(Color(red: 0.105, green: 0.105, blue: 0.12).ignoresSafeArea())
         }
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showsSources) {
+            NavigationStack {
+                List {
+                    Section {
+                        ForEach(matchingSources) { source in
+                            Button {
+                                audioPlayer.select(source, from: queue + sourceTracks)
+                                showsSources = false
+                            } label: {
+                                HStack(spacing: 12) {
+                                    TrackArtwork(track: source).frame(width: 48, height: 48)
+                                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(sourceName(for: source)).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
+                                        Text(source.title).font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                                        Text(source.licenseURL.contains("creativecommons.org") ? "Creative Commons" : "Доступно в каталоге")
+                                            .font(.caption2).foregroundStyle(.white.opacity(0.48))
+                                    }
+                                    Spacer()
+                                    if source.id == displayedTrack.id {
+                                        Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(red: 1, green: 0.65, blue: 0.25))
+                                    } else {
+                                        Image(systemName: "play.circle").foregroundStyle(.white.opacity(0.8))
+                                    }
+                                }.padding(.vertical, 4)
+                            }.listRowBackground(Color.white.opacity(0.055))
+                        }
+                    } header: { Text("Доступные версии") }
+                    Section {
+                        Text("Показаны только реально найденные версии, которые ProstoMusic может воспроизводить напрямую. Закрытые каталоги не выдаются за доступные потоки.")
+                            .font(.footnote).foregroundStyle(.white.opacity(0.6))
+                    }
+                }
+                .scrollContentBackground(.hidden)
+                .background(Color(red: 0.105, green: 0.105, blue: 0.12))
+                .navigationTitle("Источники")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { showsSources = false }.foregroundStyle(.white) } }
+            }
+            .preferredColorScheme(.dark)
+        }
+    }
+
+    private func sourceName(for track: Track) -> String {
+        if track.id.hasPrefix("soundcloud:") { return "SoundCloud" }
+        if track.id.hasPrefix("audius:") { return "Audius" }
+        if track.sourceURL.host?.contains("archive.org") == true { return "Internet Archive" }
+        return track.sourceURL.host ?? "Музыкальный каталог"
     }
 
     private var header: some View {
