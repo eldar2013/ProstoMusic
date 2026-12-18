@@ -122,8 +122,8 @@ struct ContentView: View {
                     }.frame(height: 220)
                 } else {
                     VStack(spacing: 18) {
-                        MarqueeTrackLane(tracks: tracks, reverse: false, onSelect: openTrack)
-                        MarqueeTrackLane(tracks: tracks, reverse: true, onSelect: openTrack)
+                        MarqueeTrackLane(tracks: tracks, reverse: false, onSelect: { openTrack($0, from: tracks, shuffle: true) })
+                        MarqueeTrackLane(tracks: tracks, reverse: true, onSelect: { openTrack($0, from: tracks, shuffle: true) })
                     }.frame(height: 220)
                 }
                 Spacer(minLength: 18)
@@ -134,7 +134,7 @@ struct ContentView: View {
                 Spacer(minLength: 22)
                 HStack {
                     Button {
-                        if let random = catalog.randomTrack(from: tracks) { openTrack(random) }
+                        if let random = catalog.randomTrack(from: tracks) { openTrack(random, from: tracks, shuffle: true) }
                     } label: {
                         Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.white).frame(width: 56, height: 56).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.white.opacity(0.3)))
                     }.buttonStyle(.plain)
@@ -163,7 +163,7 @@ struct ContentView: View {
             ScrollView {
                 LazyVStack(spacing: 10) {
                     ForEach(searchResults) { track in
-                        trackRow(track)
+                        trackRow(track, queue: searchResults)
                     }
                 }
             }
@@ -193,7 +193,7 @@ struct ContentView: View {
                 }.frame(maxWidth: .infinity).padding(.top, 35)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 10) { ForEach(favoriteTracks) { track in trackRow(track) } }
+                    LazyVStack(spacing: 10) { ForEach(favoriteTracks) { track in trackRow(track, queue: favoriteTracks) } }
                 }
             }
             Spacer(minLength: 0)
@@ -257,7 +257,7 @@ struct ContentView: View {
         }.padding(.horizontal, 22).padding(.top, 22)
     }
 
-    private func trackRow(_ track: Track) -> some View {
+    private func trackRow(_ track: Track, queue: [Track]? = nil) -> some View {
         HStack(spacing: 10) {
             Button { downloadTrack(track) } label: {
                 Group {
@@ -271,7 +271,7 @@ struct ContentView: View {
             }.buttonStyle(.plain).disabled(activeDownloads[track.id] != nil || downloadedLibrary.contains(where: { $0.id == track.id }))
                 .accessibilityLabel("Скачать песню")
             TrackArtwork(track: track).frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 12))
-            Button { openTrack(track) } label: {
+            Button { openTrack(track, from: queue ?? [track]) } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
                     Text(track.artist).font(.caption).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
@@ -289,9 +289,10 @@ struct ContentView: View {
         if let data = try? JSONEncoder().encode(favoriteLibrary) { UserDefaults.standard.set(data, forKey: "favoriteTracks") }
     }
 
-    private func openTrack(_ track: Track) {
+    private func openTrack(_ track: Track, from queue: [Track]? = nil, shuffle: Bool = false) {
         selectedTrack = track
-        audioPlayer.select(track, from: allKnownTracks.isEmpty ? tracks : allKnownTracks)
+        let playbackQueue = queue ?? [track]
+        audioPlayer.select(track, from: playbackQueue, shuffle: shuffle)
         showingPlayer = true
     }
 
