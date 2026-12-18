@@ -29,6 +29,12 @@ final class AudioPlayerService: ObservableObject {
     private var itemObserver: NSKeyValueObservation?
     private var timeControlObserver: NSKeyValueObservation?
     private var endObserver: NSObjectProtocol?
+    private var streamURLRefresher: ((Track) async -> Track?)?
+    private var retriedTrackIDs = Set<String>()
+
+    func setStreamURLRefresher(_ refresher: @escaping (Track) async -> Track?) {
+        streamURLRefresher = refresher
+    }
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
@@ -62,6 +68,7 @@ final class AudioPlayerService: ObservableObject {
 
     func select(_ track: Track, from tracks: [Track], shuffle: Bool = false) {
         shufflesQueue = shuffle
+        retriedTrackIDs.remove(track.id)
         if let index = tracks.firstIndex(where: { $0.id == track.id }) {
             queue = tracks
             currentIndex = index
@@ -196,10 +203,8 @@ final class AudioPlayerService: ObservableObject {
         itemObserver = item.observe(\.status, options: [.initial, .new]) { [weak self] item, _ in
             if item.status == .failed {
                 Task { @MainActor in
-                    self?.errorMessage = item.error?.localizedDescription ?? "Не удалось загрузить аудио."
-                    self?.isPlaying = false
-                    self?.isBuffering = false
-                    self?.audioLevel = 0
+                    guard let self, self.player.currentItem === item else { return }
+                    await self.refreshFailedStream(for: item)
                 }
             } else if item.status == .readyToPlay {
                 Task { @MainActor in
@@ -209,6 +214,42 @@ final class AudioPlayerService: ObservableObject {
                 }
             }
         }
+    }
+
+    private func refreshFailedStream(for item: AVPlayerItem) async {
+        guard player.currentItem === item, let track = currentTrack else { return }
+        guard track.id.hasPrefix("soundcloud:"), !retriedTrackIDs.contains(track.id),
+              let streamURLRefresher else {
+            errorMessage = "Источник не разрешил воспроизведение. Попробуй открыть эту песню позже."
+            isPlaying = false
+            isBuffering = false
+            audioLevel = 0
+            return
+        }
+
+        retriedTrackIDs.insert(track.id)
+        isBuffering = true
+        errorMessage = nil
+        guard let refreshed = await streamURLRefresher(track),
+              player.currentItem === item,
+              currentTrack?.id == track.id else {
+            errorMessage = "Не удалось обновить ссылку на аудио. Возможно, источник временно недоступен."
+            isPlaying = false
+            isBuffering = false
+            audioLevel = 0
+            return
+        }
+
+        currentTrack = refreshed
+        if let index = queue.firstIndex(where: { $0.id == track.id }) {
+            queue[index] = refreshed
+        }
+        player.pause()
+        audioTap = nil
+        audioMix = nil
+        player.replaceCurrentItem(with: AVPlayerItem(url: refreshed.streamURL))
+        observeCurrentItem()
+        play()
     }
 
     private func installAudioMeter(on item: AVPlayerItem) {
