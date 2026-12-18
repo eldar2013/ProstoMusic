@@ -129,8 +129,8 @@ struct ContentView: View {
                     }.frame(height: 220)
                 } else {
                     VStack(spacing: 18) {
-                        MarqueeTrackLane(tracks: tracks, reverse: false, onSelect: { openTrack($0, from: tracks, shuffle: true) })
-                        MarqueeTrackLane(tracks: tracks, reverse: true, onSelect: { openTrack($0, from: tracks, shuffle: true) })
+                        MarqueeTrackLane(tracks: featuredDisplayTracks, reverse: false, onSelect: { openTrack($0, from: tracks, shuffle: true) })
+                        MarqueeTrackLane(tracks: featuredDisplayTracks, reverse: true, onSelect: { openTrack($0, from: tracks, shuffle: true) })
                     }.frame(height: 220)
                 }
                 Spacer(minLength: 18)
