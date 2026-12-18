@@ -32,6 +32,11 @@ struct FreeMusicCatalog: MusicCatalogProviding {
         tracks.randomElement()
     }
 
+    func refreshedTrack(_ track: Track) async -> Track? {
+        guard track.id.hasPrefix("soundcloud:") else { return nil }
+        return try? await soundcloud.refreshedTrack(track)
+    }
+
     private static func merge(_ lists: [Track]...) -> [Track] {
         var seen = Set<String>()
         return lists.flatMap { $0 }.filter { seen.insert($0.id).inserted }
