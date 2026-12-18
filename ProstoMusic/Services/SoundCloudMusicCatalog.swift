@@ -11,6 +11,19 @@ struct SoundCloudMusicCatalog {
     private static var resolvedURLs: [String: (date: Date, url: URL)] = [:]
     private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1"
 
+    func refreshedTrack(_ track: Track) async throws -> Track? {
+        guard track.id.hasPrefix("soundcloud:") else { return nil }
+        var components = URLComponents(url: apiRoot.appendingPathComponent("resolve"), resolvingAgainstBaseURL: false)!
+        components.queryItems = [
+            URLQueryItem(name: "url", value: track.sourceURL.absoluteString),
+            URLQueryItem(name: "client_id", value: try await clientID())
+        ]
+        let record = try await getJSON(components.url!)
+        let key = String(track.id.dropFirst("soundcloud:".count))
+        Self.resolvedURLs.removeValue(forKey: key)
+        return try await makeTrack(record)
+    }
+
     func featuredTracks() async throws -> [Track] {
         let id = try await clientID()
         var components = URLComponents(url: apiRoot.appendingPathComponent("charts"), resolvingAgainstBaseURL: false)!
@@ -101,8 +114,8 @@ struct SoundCloudMusicCatalog {
         )
     }
 
-    private func resolve(endpoint: String, trackAuthorization: String?, cacheKey: String) async throws -> URL {
-        if let cached = Self.resolvedURLs[cacheKey],
+    private func resolve(endpoint: String, trackAuthorization: String?, cacheKey: String, forceRefresh: Bool = false) async throws -> URL {
+        if !forceRefresh, let cached = Self.resolvedURLs[cacheKey],
            Date().timeIntervalSince(cached.date) < 65 {
             return cached.url
         }
@@ -122,9 +135,13 @@ struct SoundCloudMusicCatalog {
         return url
     }
 
-    private func clientID() async throws -> String {
+    private func clientID(forceRefresh: Bool = false) async throws -> String {
+        if forceRefresh {
+            Self.cachedClientID = nil
+            UserDefaults.standard.removeObject(forKey: Self.clientIDKey)
+        }
         if let cached = Self.cachedClientID { return cached }
-        if let saved = UserDefaults.standard.string(forKey: Self.clientIDKey), !saved.isEmpty {
+        if !forceRefresh, let saved = UserDefaults.standard.string(forKey: Self.clientIDKey), !saved.isEmpty {
             Self.cachedClientID = saved
             return saved
         }
@@ -158,13 +175,24 @@ struct SoundCloudMusicCatalog {
         throw SoundCloudError.clientIDUnavailable
     }
 
-    private func getJSON(_ url: URL) async throws -> [String: Any] {
+    private func getJSON(_ url: URL, retryingAuth: Bool = true) async throws -> [String: Any] {
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/json, */*", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            if retryingAuth, let http = response as? HTTPURLResponse, [401, 403].contains(http.statusCode) {
+                let freshID = try await clientID(forceRefresh: true)
+                guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+                    throw SoundCloudError.http(http.statusCode)
+                }
+                var items = components.queryItems ?? []
+                items.removeAll { $0.name == "client_id" }
+                items.append(URLQueryItem(name: "client_id", value: freshID))
+                components.queryItems = items
+                return try await getJSON(components.url!, retryingAuth: false)
+            }
             throw SoundCloudError.http((response as? HTTPURLResponse)?.statusCode ?? -1)
         }
         guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
