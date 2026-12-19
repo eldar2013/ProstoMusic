@@ -12,6 +12,7 @@ targets:
     sources:
       - path: ProstoMusic
     info:
+      path: Info.plist
       properties:
         UIBackgroundModes:
           - audio
