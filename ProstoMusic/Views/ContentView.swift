@@ -321,7 +321,7 @@ struct ContentView: View {
         case .success:
             playlistMessage = "Избранное экспортировано в файл .pmpls."
         case .failure(let error):
-            playlistMessage = "Не удалось экспортировать плейлист: \\(error.localizedDescription)"
+            playlistMessage = "Не удалось экспортировать плейлист: \(error.localizedDescription)"
         }
     }
 
@@ -332,15 +332,15 @@ struct ContentView: View {
             let didAccess = url.startAccessingSecurityScopedResource()
             defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
             let importedTracks = try PMPlaylistDocument.decode(from: Data(contentsOf: url))
-            var knownIDs = Set(favoriteLibrary.map(\\.id))
+            var knownIDs = Set(favoriteLibrary.map(\.id))
             let newTracks = importedTracks.filter { knownIDs.insert($0.id).inserted }
             favoriteLibrary.append(contentsOf: newTracks)
             if let data = try? JSONEncoder().encode(favoriteLibrary) {
                 UserDefaults.standard.set(data, forKey: "favoriteTracks")
             }
-            playlistMessage = "Импортировано песен: \\(newTracks.count). Всего в избранном: \\(favoriteLibrary.count)."
+            playlistMessage = "Импортировано песен: \(newTracks.count). Всего в избранном: \(favoriteLibrary.count)."
         } catch {
-            playlistMessage = "Не удалось импортировать плейлист: \\(error.localizedDescription)"
+            playlistMessage = "Не удалось импортировать плейлист: \(error.localizedDescription)"
         }
     }
 

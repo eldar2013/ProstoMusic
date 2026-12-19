@@ -21,6 +21,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: ProstoMusic
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       properties:
         UTExportedTypeDeclarations:
@@ -31,4 +32,3 @@ targets:
             UTTypeTagSpecification:
               public.filename-extension:
                 - pmpls
-        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
