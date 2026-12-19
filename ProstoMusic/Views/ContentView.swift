@@ -318,11 +318,14 @@ struct ContentView: View {
                 downloadProgress.removeValue(forKey: track.id)
             }
             do {
-                _ = try await OfflineAudioCache.shared.localOrDownload(track) { value in
+                // SoundCloud stream URLs are short-lived. Resolve a fresh CDN URL
+                // immediately before starting an offline download.
+                let freshTrack = await catalog.refreshedTrack(track) ?? track
+                _ = try await OfflineAudioCache.shared.localOrDownload(freshTrack) { value in
                     Task { @MainActor in downloadProgress[track.id] = value }
                 }
                 if !downloadedLibrary.contains(where: { $0.id == track.id }) {
-                    downloadedLibrary.append(track)
+                    downloadedLibrary.append(freshTrack)
                     if let data = try? JSONEncoder().encode(downloadedLibrary) {
                         UserDefaults.standard.set(data, forKey: "downloadedTracks")
                     }
