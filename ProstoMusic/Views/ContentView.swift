@@ -81,7 +81,7 @@ struct ContentView: View {
             }.padding(.bottom, 8)
         }
         .fileExporter(isPresented: $isExportingFavorites, document: PMPlaylistDocument(tracks: favoriteLibrary), contentType: .pmpls, defaultFilename: "ProstoMusic-Favorites", onCompletion: handlePlaylistExport)
-        .fileImporter(isPresented: $isImportingFavorites, allowedContentTypes: [.pmpls], allowsMultipleSelection: false, onCompletion: importFavorites)
+        .fileImporter(isPresented: $isImportingFavorites, allowedContentTypes: [.data], allowsMultipleSelection: false, onCompletion: importFavorites)
         .alert("Плейлист", isPresented: Binding(get: { playlistMessage != nil }, set: { if !$0 { playlistMessage = nil } })) {
             Button("OK", role: .cancel) { playlistMessage = nil }
         } message: {
