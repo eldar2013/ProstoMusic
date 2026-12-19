@@ -21,4 +21,14 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: ProstoMusic
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIUserInterfaceStyle: Automatic
+    info:
+      properties:
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.prostomusic.playlist
+            UTTypeDescription: ProstoMusic Playlist
+            UTTypeConformsTo:
+              - public.json
+            UTTypeTagSpecification:
+              public.filename-extension:
+                - pmpls
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

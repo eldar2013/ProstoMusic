@@ -10,6 +10,9 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var isSearching = false
     @State private var searchError: String?
+    @State private var isExportingFavorites = false
+    @State private var isImportingFavorites = false
+    @State private var playlistMessage: String?
     @State private var downloadError: String?
     @State private var favoriteLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "favoriteTracks") ?? Data())) ?? []
     @State private var downloadedLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "downloadedTracks") ?? Data())) ?? []
@@ -76,6 +79,13 @@ struct ContentView: View {
                 }
                 GlassTabBar(selection: $selectedTab, items: tabs).padding(.horizontal, 26)
             }.padding(.bottom, 8)
+        }
+        .fileExporter(isPresented: $isExportingFavorites, document: PMPlaylistDocument(tracks: favoriteLibrary), contentType: .pmpls, defaultFilename: "ProstoMusic-Favorites", onCompletion: handlePlaylistExport)
+        .fileImporter(isPresented: $isImportingFavorites, allowedContentTypes: [.pmpls], allowsMultipleSelection: false, onCompletion: importFavorites)
+        .alert("Плейлист", isPresented: Binding(get: { playlistMessage != nil }, set: { if !$0 { playlistMessage = nil } })) {
+            Button("OK", role: .cancel) { playlistMessage = nil }
+        } message: {
+            Text(playlistMessage ?? "")
         }
         .sheet(isPresented: $showingPlayer) {
             if let selectedTrack {
@@ -192,6 +202,18 @@ struct ContentView: View {
                 Spacer()
                 Text("Хранятся на этом устройстве").font(.caption).foregroundStyle(.white.opacity(0.45))
             }.padding(14).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 15))
+            HStack(spacing: 10) {
+                Button { isExportingFavorites = true } label: {
+                    Label("Экспорт .pmpls", systemImage: "square.and.arrow.up")
+                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
+                }.buttonStyle(.plain)
+                Button { isImportingFavorites = true } label: {
+                    Label("Импорт .pmpls", systemImage: "square.and.arrow.down")
+                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
+                }.buttonStyle(.plain)
+            }.foregroundStyle(.white)
             Text("Избранные песни").font(.title3.bold()).foregroundStyle(.white)
             if favoriteTracks.isEmpty {
                 VStack(spacing: 10) {
@@ -292,6 +314,34 @@ struct ContentView: View {
                     .font(.system(size: 19, weight: .semibold)).foregroundStyle(favorites.contains(track.id) ? accent : .white.opacity(0.7)).frame(width: 40, height: 44)
             }.buttonStyle(.plain).accessibilityLabel(favorites.contains(track.id) ? "Убрать из избранного" : "Добавить в избранное")
         }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func handlePlaylistExport(_ result: Result<URL, Error>) {
+        switch result {
+        case .success:
+            playlistMessage = "Избранное экспортировано в файл .pmpls."
+        case .failure(let error):
+            playlistMessage = "Не удалось экспортировать плейлист: \\(error.localizedDescription)"
+        }
+    }
+
+    private func importFavorites(from result: Result<[URL], Error>) {
+        do {
+            let urls = try result.get()
+            guard let url = urls.first else { return }
+            let didAccess = url.startAccessingSecurityScopedResource()
+            defer { if didAccess { url.stopAccessingSecurityScopedResource() } }
+            let importedTracks = try PMPlaylistDocument.decode(from: Data(contentsOf: url))
+            var knownIDs = Set(favoriteLibrary.map(\\.id))
+            let newTracks = importedTracks.filter { knownIDs.insert($0.id).inserted }
+            favoriteLibrary.append(contentsOf: newTracks)
+            if let data = try? JSONEncoder().encode(favoriteLibrary) {
+                UserDefaults.standard.set(data, forKey: "favoriteTracks")
+            }
+            playlistMessage = "Импортировано песен: \\(newTracks.count). Всего в избранном: \\(favoriteLibrary.count)."
+        } catch {
+            playlistMessage = "Не удалось импортировать плейлист: \\(error.localizedDescription)"
+        }
     }
 
     private func toggleFavorite(_ track: Track) {
