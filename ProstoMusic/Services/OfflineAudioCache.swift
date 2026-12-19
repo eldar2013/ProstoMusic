@@ -56,7 +56,9 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
             || prefix.starts(with: Data("RIFF".utf8))
             || prefix.count > 2 && prefix[0] == 0xFF && (prefix[1] & 0xE0) == 0xE0
             || prefix.count > 12 && String(data: prefix[4..<8], encoding: .ascii) == "ftyp"
-        guard !isPlaylist, !isTextError, isKnownAudio, (try? FileManager.default.attributesOfItem(atPath: location.path)[.size] as? NSNumber)?.intValue ?? 0 > 0 else {
+        let fileAttributes = try? FileManager.default.attributesOfItem(atPath: location.path)
+        let fileSize = (fileAttributes?[.size] as? NSNumber)?.intValue ?? 0
+        guard !isPlaylist, !isTextError, isKnownAudio, fileSize > 0 else {
             finish(.failure(URLError(.cannotDecodeContentData))); return
         }
         do {
