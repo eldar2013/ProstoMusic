@@ -1,5 +1,6 @@
 import Foundation
 
+// Shared downloader for progressive audio files from supported public catalogs.
 private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let destination: URL
     private let progressHandler: @Sendable (Double) -> Void
