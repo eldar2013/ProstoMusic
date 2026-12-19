@@ -245,7 +245,9 @@ private struct GlassLens: View {
     private var lensBase: some View {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(.clear, in: Capsule())
+            // Используем полноценное системное стекло: .clear слишком незаметно
+            // и визуально сводит линзу к размытию подложки.
+            Color.clear.glassEffect(.regular, in: Capsule())
         } else {
             fallbackBase
         }
