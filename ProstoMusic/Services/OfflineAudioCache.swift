@@ -34,12 +34,29 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
             finish(.failure(URLError(.badServerResponse))); return
         }
         let type = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
-        let isAudio = type.hasPrefix("audio/")
+        let prefix = (try? FileHandle(forReadingFrom: location).read(upToCount: 512)) ?? Data()
+        let textPrefix = String(data: prefix, encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() ?? ""
+        let isPlaylist = type.contains("mpegurl")
+            || textPrefix.hasPrefix("#extm3u")
+        let isTextError = type.contains("text/html")
+            || type.contains("application/json")
+            || textPrefix.hasPrefix("<!doctype html")
+            || textPrefix.hasPrefix("<html")
+            || textPrefix.hasPrefix("{")
+            || textPrefix.hasPrefix("[")
+        let isKnownAudio = type.hasPrefix("audio/")
             || type.contains("octet-stream")
             || type.contains("application/ogg")
             || type.contains("application/mp4")
-        let isPlaylist = type.contains("mpegurl") || type.contains("x-mpegurl")
-        guard isAudio, !isPlaylist else {
+            || prefix.starts(with: Data("ID3".utf8))
+            || prefix.starts(with: Data("OggS".utf8))
+            || prefix.starts(with: Data("fLaC".utf8))
+            || prefix.starts(with: Data("RIFF".utf8))
+            || prefix.count > 2 && prefix[0] == 0xFF && (prefix[1] & 0xE0) == 0xE0
+            || prefix.count > 12 && String(data: prefix[4..<8], encoding: .ascii) == "ftyp"
+        guard !isPlaylist, !isTextError, isKnownAudio, (try? FileManager.default.attributesOfItem(atPath: location.path)[.size] as? NSNumber)?.intValue ?? 0 > 0 else {
             finish(.failure(URLError(.cannotDecodeContentData))); return
         }
         do {
