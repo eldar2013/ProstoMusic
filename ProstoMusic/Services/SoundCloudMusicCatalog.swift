@@ -12,6 +12,14 @@ struct SoundCloudMusicCatalog {
     private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1"
 
     func refreshedTrack(_ track: Track) async throws -> Track? {
+        try await refreshedTrack(track, requireProgressive: false)
+    }
+
+    func refreshedDownloadTrack(_ track: Track) async throws -> Track? {
+        try await refreshedTrack(track, requireProgressive: true)
+    }
+
+    private func refreshedTrack(_ track: Track, requireProgressive: Bool) async throws -> Track? {
         guard track.id.hasPrefix("soundcloud:") else { return nil }
         var components = URLComponents(url: apiRoot.appendingPathComponent("resolve"), resolvingAgainstBaseURL: false)!
         components.queryItems = [
@@ -21,7 +29,7 @@ struct SoundCloudMusicCatalog {
         let record = try await getJSON(components.url!)
         let key = String(track.id.dropFirst("soundcloud:".count))
         Self.resolvedURLs.removeValue(forKey: key)
-        return try await makeTrack(record)
+        return try await makeTrack(record, requireProgressive: requireProgressive)
     }
 
     func featuredTracks() async throws -> [Track] {
@@ -66,7 +74,7 @@ struct SoundCloudMusicCatalog {
         }
     }
 
-    private func makeTrack(_ record: [String: Any]) async throws -> Track? {
+    private func makeTrack(_ record: [String: Any], requireProgressive: Bool = false) async throws -> Track? {
         guard let idValue = record["id"] else { return nil }
         let id = String(describing: idValue)
         guard !id.isEmpty,
@@ -82,7 +90,9 @@ struct SoundCloudMusicCatalog {
         let candidates = transcodings.filter { item in
             guard let format = item["format"] as? [String: Any],
                   let protocolName = format["protocol"] as? String else { return false }
-            return ["progressive", "hls"].contains(protocolName.lowercased())
+            let supportedForPlayback = ["progressive", "hls"].contains(protocolName.lowercased())
+            let supportedForDownload = protocolName.lowercased() == "progressive"
+            return (requireProgressive ? supportedForDownload : supportedForPlayback)
                 && (item["url"] as? String)?.hasPrefix("https://") == true
                 && item["snipped"] as? Bool != true
         }.sorted { lhs, rhs in
