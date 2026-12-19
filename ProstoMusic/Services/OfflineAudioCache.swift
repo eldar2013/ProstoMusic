@@ -17,7 +17,12 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
             self.continuation = continuation
             let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
             self.session = session
-            session.downloadTask(with: url).resume()
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 90
+            request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+            request.setValue("audio/*,application/octet-stream,*/*;q=0.8", forHTTPHeaderField: "Accept")
+            request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+            session.downloadTask(with: request).resume()
         }
     }
 
@@ -60,7 +65,14 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        if let error { finish(.failure(error)) }
+        guard let error else { return }
+        let nsError = error as NSError
+        let response = task.response as? HTTPURLResponse
+        let status = response.map { String($0.statusCode) } ?? "нет HTTP-ответа"
+        let contentType = response?.value(forHTTPHeaderField: "Content-Type") ?? "не указан"
+        let host = response?.url?.host ?? task.originalRequest?.url?.host ?? "неизвестен"
+        let diagnostic = "Загрузка прервана: \(nsError.domain) (\(nsError.code)); HTTP: \(status); тип: \(contentType); сервер: \(host)."
+        finish(.failure(AudioDownloadError(message: diagnostic, underlying: error)))
     }
 
     private func finish(_ result: Result<URL, Error>) {
@@ -74,6 +86,12 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
         session?.finishTasksAndInvalidate()
         continuation.resume(with: result)
     }
+}
+
+private struct AudioDownloadError: LocalizedError {
+    let message: String
+    let underlying: Error
+    var errorDescription: String? { message }
 }
 
 actor OfflineAudioCache {
