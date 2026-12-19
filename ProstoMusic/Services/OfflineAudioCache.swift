@@ -1,6 +1,7 @@
+import AVFoundation
 import Foundation
 
-// Shared downloader for progressive audio files from supported public catalogs.
+// Downloads progressive audio files and native HLS offline packages.
 private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     private let destination: URL
     private let progressHandler: @Sendable (Double) -> Void
@@ -42,16 +43,11 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
         let type = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
         let prefix = (try? FileHandle(forReadingFrom: location).read(upToCount: 512)) ?? Data()
         let textPrefix = String(data: prefix, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased() ?? ""
+            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
         let isPlaylist = type.contains("mpegurl") || textPrefix.hasPrefix("#extm3u")
-        let isHTML = type.contains("text/html")
-            || textPrefix.hasPrefix("<!doctype html")
-            || textPrefix.hasPrefix("<html")
+        let isHTML = type.contains("text/html") || textPrefix.hasPrefix("<!doctype html") || textPrefix.hasPrefix("<html")
         let fileAttributes = try? FileManager.default.attributesOfItem(atPath: location.path)
         let fileSize = (fileAttributes?[.size] as? NSNumber)?.intValue ?? 0
-        // Do not reject valid audio just because a CDN uses a non-standard MIME type
-        // or an uncommon codec/container signature.
         guard !isPlaylist, !isHTML, fileSize > 0 else {
             finish(.failure(URLError(.cannotDecodeContentData))); return
         }
@@ -71,8 +67,10 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
         let status = response.map { String($0.statusCode) } ?? "нет HTTP-ответа"
         let contentType = response?.value(forHTTPHeaderField: "Content-Type") ?? "не указан"
         let host = response?.url?.host ?? task.originalRequest?.url?.host ?? "неизвестен"
-        let diagnostic = "Загрузка прервана: \(nsError.domain) (\(nsError.code)); HTTP: \(status); тип: \(contentType); сервер: \(host)."
-        finish(.failure(AudioDownloadError(message: diagnostic, underlying: error)))
+        finish(.failure(AudioDownloadError(
+            message: "Загрузка прервана: \(nsError.domain) (\(nsError.code)); HTTP: \(status); тип: \(contentType); сервер: \(host).",
+            underlying: error
+        )))
     }
 
     private func finish(_ result: Result<URL, Error>) {
@@ -85,6 +83,84 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
         guard let continuation else { return }
         session?.finishTasksAndInvalidate()
         continuation.resume(with: result)
+    }
+}
+
+private final class HLSAssetDownloadDelegate: NSObject, AVAssetDownloadDelegate, @unchecked Sendable {
+    private let destination: URL
+    private let progressHandler: @Sendable (Double) -> Void
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<URL, Error>?
+    private var session: AVAssetDownloadURLSession?
+    private var completed = false
+
+    init(destination: URL, progress: @escaping @Sendable (Double) -> Void) {
+        self.destination = destination
+        self.progressHandler = progress
+        super.init()
+    }
+
+    func download(from url: URL, title: String) async throws -> URL {
+        try await withCheckedThrowingContinuation { continuation in
+            self.continuation = continuation
+            let configuration = URLSessionConfiguration.default
+            configuration.timeoutIntervalForResource = 60 * 60 * 4
+            let session = AVAssetDownloadURLSession(configuration: configuration, assetDownloadDelegate: self, delegateQueue: OperationQueue())
+            self.session = session
+            let asset = AVURLAsset(url: url)
+            guard let task = session.makeAssetDownloadTask(asset: asset, assetTitle: title, assetArtworkData: nil, options: nil) else {
+                finish(.failure(URLError(.cannotCreateFile)))
+                return
+            }
+            task.resume()
+        }
+    }
+
+    func urlSession(_ session: URLSession, assetDownloadTask: AVAssetDownloadTask,
+                    didLoad timeRange: CMTimeRange, totalTimeRangesLoaded loadedTimeRanges: [NSValue],
+                    timeRangeExpectedToLoad: CMTimeRange) {
+        let expected = timeRangeExpectedToLoad.duration.seconds
+        guard expected.isFinite, expected > 0 else { return }
+        let loaded = loadedTimeRanges.reduce(0.0) { total, value in
+            let seconds = value.timeRangeValue.duration.seconds
+            return total + (seconds.isFinite && seconds > 0 ? seconds : 0)
+        }
+        progressHandler(min(max(loaded / expected, 0), 0.99))
+    }
+
+    func urlSession(_ session: URLSession, assetDownloadTask: AVAssetDownloadTask,
+                    didFinishDownloadingTo location: URL) {
+        do {
+            try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: destination)
+            try FileManager.default.moveItem(at: location, to: destination)
+            progressHandler(1)
+            finish(.success(destination))
+        } catch {
+            finish(.failure(error))
+        }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard let error else { return }
+        let nsError = error as NSError
+        finish(.failure(AudioDownloadError(
+            message: "Не удалось сохранить HLS-поток: \(nsError.localizedDescription) (\(nsError.domain), \(nsError.code)). Возможно, сервер запрещает офлайн-загрузку.",
+            underlying: error
+        )))
+    }
+
+    private func finish(_ result: Result<URL, Error>) {
+        lock.lock()
+        guard !completed else { lock.unlock(); return }
+        completed = true
+        let continuation = self.continuation
+        self.continuation = nil
+        let session = self.session
+        self.session = nil
+        lock.unlock()
+        session?.finishTasksAndInvalidate()
+        continuation?.resume(with: result)
     }
 }
 
@@ -106,20 +182,32 @@ actor OfflineAudioCache {
     }
 
     func cachedURL(for track: Track) -> URL? {
-        let file = cacheDirectory.appendingPathComponent(safeName(track.id) + ".audio")
-        return FileManager.default.fileExists(atPath: file.path) ? file : nil
+        let base = safeName(track.id)
+        let progressive = cacheDirectory.appendingPathComponent(base + ".audio")
+        if FileManager.default.fileExists(atPath: progressive.path) { return progressive }
+        let hlsPackage = cacheDirectory.appendingPathComponent(base + ".movpkg", isDirectory: true)
+        return FileManager.default.fileExists(atPath: hlsPackage.path) ? hlsPackage : nil
     }
 
     func localOrDownload(_ track: Track,
                          progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
         if let cached = cachedURL(for: track) { progress(1); return cached }
-        let destination = cacheDirectory.appendingPathComponent(safeName(track.id) + ".audio")
+        let base = safeName(track.id)
+        if track.streamURL.pathExtension.lowercased() == "m3u8" {
+            let destination = cacheDirectory.appendingPathComponent(base + ".movpkg", isDirectory: true)
+            return try await HLSAssetDownloadDelegate(destination: destination, progress: progress)
+                .download(from: track.streamURL, title: track.title)
+        }
+        let destination = cacheDirectory.appendingPathComponent(base + ".audio")
         return try await AudioDownloadDelegate(destination: destination, progress: progress).download(from: track.streamURL)
     }
 
     func remove(_ track: Track) {
-        guard let file = cachedURL(for: track) else { return }
-        try? FileManager.default.removeItem(at: file)
+        let base = safeName(track.id)
+        for suffix in [".audio", ".movpkg"] {
+            let url = cacheDirectory.appendingPathComponent(base + suffix)
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     private func safeName(_ value: String) -> String {

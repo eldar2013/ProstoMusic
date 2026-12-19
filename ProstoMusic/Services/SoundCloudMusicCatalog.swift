@@ -16,7 +16,12 @@ struct SoundCloudMusicCatalog {
     }
 
     func refreshedDownloadTrack(_ track: Track) async throws -> Track? {
-        try await refreshedTrack(track, requireProgressive: true)
+        if let progressive = try? await refreshedTrack(track, requireProgressive: true) {
+            return progressive
+        }
+        // If SoundCloud exposes only HLS, keep that URL so AVFoundation can
+        // attempt a native offline asset download instead of rejecting it here.
+        return try await refreshedTrack(track, requireProgressive: false)
     }
 
     private func refreshedTrack(_ track: Track, requireProgressive: Bool) async throws -> Track? {

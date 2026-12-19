@@ -37,12 +37,12 @@ struct FreeMusicCatalog: MusicCatalogProviding {
         return try? await soundcloud.refreshedTrack(track)
     }
 
-    /// Returns a source-appropriate URL for a real offline file. SoundCloud HLS
-    /// playlists are playable online but cannot be saved as a single audio file.
+    /// Refreshes the SoundCloud URL. Progressive files use the regular downloader;
+    /// HLS playlists are passed to AVAssetDownloadURLSession for a native .movpkg.
     func downloadableTrack(_ track: Track) async throws -> Track {
         guard track.id.hasPrefix("soundcloud:") else { return track }
         guard let fresh = try await soundcloud.refreshedDownloadTrack(track) else {
-            throw MusicCatalogDownloadError.progressiveStreamUnavailable
+            throw MusicCatalogDownloadError.offlineStreamUnavailable
         }
         return fresh
     }
@@ -54,13 +54,10 @@ struct FreeMusicCatalog: MusicCatalogProviding {
 }
 
 enum MusicCatalogDownloadError: LocalizedError {
-    case progressiveStreamUnavailable
+    case offlineStreamUnavailable
 
     var errorDescription: String? {
-        switch self {
-        case .progressiveStreamUnavailable:
-            return "У этого трека SoundCloud доступен только HLS-поток. Его нельзя сохранить как обычный офлайн-файл."
-        }
+        "SoundCloud не предоставил доступный поток для офлайн-загрузки."
     }
 }
 
