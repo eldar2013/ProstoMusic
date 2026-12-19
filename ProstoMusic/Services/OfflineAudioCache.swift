@@ -30,7 +30,8 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
                     didFinishDownloadingTo location: URL) {
-        guard let response = downloadTask.response as? HTTPURLResponse, response.statusCode == 200 else {
+        guard let response = downloadTask.response as? HTTPURLResponse,
+              (200...299).contains(response.statusCode) else {
             finish(.failure(URLError(.badServerResponse))); return
         }
         let type = (response.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
@@ -38,27 +39,15 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
         let textPrefix = String(data: prefix, encoding: .utf8)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased() ?? ""
-        let isPlaylist = type.contains("mpegurl")
-            || textPrefix.hasPrefix("#extm3u")
-        let isTextError = type.contains("text/html")
-            || type.contains("application/json")
+        let isPlaylist = type.contains("mpegurl") || textPrefix.hasPrefix("#extm3u")
+        let isHTML = type.contains("text/html")
             || textPrefix.hasPrefix("<!doctype html")
             || textPrefix.hasPrefix("<html")
-            || textPrefix.hasPrefix("{")
-            || textPrefix.hasPrefix("[")
-        let isKnownAudio = type.hasPrefix("audio/")
-            || type.contains("octet-stream")
-            || type.contains("application/ogg")
-            || type.contains("application/mp4")
-            || prefix.starts(with: Data("ID3".utf8))
-            || prefix.starts(with: Data("OggS".utf8))
-            || prefix.starts(with: Data("fLaC".utf8))
-            || prefix.starts(with: Data("RIFF".utf8))
-            || prefix.count > 2 && prefix[0] == 0xFF && (prefix[1] & 0xE0) == 0xE0
-            || prefix.count > 12 && String(data: prefix[4..<8], encoding: .ascii) == "ftyp"
         let fileAttributes = try? FileManager.default.attributesOfItem(atPath: location.path)
         let fileSize = (fileAttributes?[.size] as? NSNumber)?.intValue ?? 0
-        guard !isPlaylist, !isTextError, isKnownAudio, fileSize > 0 else {
+        // Do not reject valid audio just because a CDN uses a non-standard MIME type
+        // or an uncommon codec/container signature.
+        guard !isPlaylist, !isHTML, fileSize > 0 else {
             finish(.failure(URLError(.cannotDecodeContentData))); return
         }
         do {
@@ -99,14 +88,14 @@ actor OfflineAudioCache {
     }
 
     func cachedURL(for track: Track) -> URL? {
-        let file = cacheDirectory.appendingPathComponent(safeName(track.id) + ".mp3")
+        let file = cacheDirectory.appendingPathComponent(safeName(track.id) + ".audio")
         return FileManager.default.fileExists(atPath: file.path) ? file : nil
     }
 
     func localOrDownload(_ track: Track,
                          progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> URL {
         if let cached = cachedURL(for: track) { progress(1); return cached }
-        let destination = cacheDirectory.appendingPathComponent(safeName(track.id) + ".mp3")
+        let destination = cacheDirectory.appendingPathComponent(safeName(track.id) + ".audio")
         return try await AudioDownloadDelegate(destination: destination, progress: progress).download(from: track.streamURL)
     }
 
