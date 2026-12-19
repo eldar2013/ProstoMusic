@@ -19,7 +19,6 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
             self.session = session
             var request = URLRequest(url: url)
             request.timeoutInterval = 90
-            request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
             request.setValue("audio/*,application/octet-stream,*/*;q=0.8", forHTTPHeaderField: "Accept")
             request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
             session.downloadTask(with: request).resume()
