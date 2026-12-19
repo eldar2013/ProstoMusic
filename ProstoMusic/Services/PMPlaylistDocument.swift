@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let pmpls = UTType(exportedAs: "com.prostomusic.playlist", conformingTo: .json)
+    static let pmpls = UTType(filenameExtension: "pmpls", conformingTo: .json) ?? .json
 }
 
 /// Portable ProstoMusic favorites playlist. Versioned so future app versions can
