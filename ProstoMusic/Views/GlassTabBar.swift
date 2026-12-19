@@ -1,13 +1,6 @@
 import SwiftUI
 import UIKit
 
-struct GlassTabItem: Identifiable, Hashable {
-    let id: Int
-    let title: String
-    let icon: String
-}
-
-
 // MARK: - Модель вкладки
 
 struct GlassTabItem: Identifiable, Hashable {
