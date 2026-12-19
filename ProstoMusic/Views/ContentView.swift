@@ -318,9 +318,9 @@ struct ContentView: View {
                 downloadProgress.removeValue(forKey: track.id)
             }
             do {
-                // SoundCloud stream URLs are short-lived. Resolve a fresh CDN URL
-                // immediately before starting an offline download.
-                let freshTrack = await catalog.refreshedTrack(track) ?? track
+                // Resolve a fresh, directly downloadable URL for this source.
+                // HLS playlists remain available for streaming but are not offline files.
+                let freshTrack = try await catalog.downloadableTrack(track)
                 _ = try await OfflineAudioCache.shared.localOrDownload(freshTrack) { value in
                     Task { @MainActor in downloadProgress[track.id] = value }
                 }
