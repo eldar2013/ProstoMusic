@@ -39,17 +39,30 @@ struct SoundCloudMusicCatalog {
 
     func featuredTracks() async throws -> [Track] {
         let id = try await clientID()
+        // Pick a different public chart on each catalog refresh instead of
+        // repeatedly showing only the global all-music chart.
+        let genres = [
+            "soundcloud:genres:all-music", "soundcloud:genres:pop",
+            "soundcloud:genres:electronic", "soundcloud:genres:hiphoprap",
+            "soundcloud:genres:rock", "soundcloud:genres:alternativerock",
+            "soundcloud:genres:ambient", "soundcloud:genres:classical",
+            "soundcloud:genres:country", "soundcloud:genres:danceedm",
+            "soundcloud:genres:house", "soundcloud:genres:jazzblues",
+            "soundcloud:genres:latin", "soundcloud:genres:metal",
+            "soundcloud:genres:reggae", "soundcloud:genres:techno",
+            "soundcloud:genres:trance", "soundcloud:genres:world"
+        ]
         var components = URLComponents(url: apiRoot.appendingPathComponent("charts"), resolvingAgainstBaseURL: false)!
         components.queryItems = [
             URLQueryItem(name: "kind", value: "trending"),
-            URLQueryItem(name: "genre", value: "soundcloud:genres:all-music"),
-            URLQueryItem(name: "limit", value: "24"),
+            URLQueryItem(name: "genre", value: genres.randomElement() ?? "soundcloud:genres:all-music"),
+            URLQueryItem(name: "limit", value: "50"),
             URLQueryItem(name: "client_id", value: id)
         ]
         let json = try await getJSON(components.url!)
         let collection = json["collection"] as? [[String: Any]] ?? []
         let records = collection.compactMap { $0["track"] as? [String: Any] }
-        return await playableTracks(from: records)
+        return await playableTracks(from: records.shuffled())
     }
 
     func searchTracks(query: String) async throws -> [Track] {

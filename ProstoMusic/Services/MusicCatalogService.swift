@@ -16,7 +16,7 @@ struct FreeMusicCatalog: MusicCatalogProviding {
         async let soundcloudTracks = try? soundcloud.featuredTracks()
         async let audiusTracks = try? audius.featuredTracks()
         async let archiveTracks = try? archive.featuredTracks()
-        return Self.merge((await soundcloudTracks) ?? [], (await audiusTracks) ?? [], (await archiveTracks) ?? [])
+        return Self.merge((await soundcloudTracks) ?? [], (await audiusTracks) ?? [], (await archiveTracks) ?? []).shuffled()
     }
 
     func searchTracks(query: String) async throws -> [Track] {
@@ -67,10 +67,15 @@ struct AudiusMusicCatalog {
     private let apiRoot = URL(string: "https://api.audius.co/v1")!
 
     func featuredTracks() async throws -> [Track] {
-        try await fetch(path: "tracks/trending", queryItems: [
-            URLQueryItem(name: "time", value: "week"),
-            URLQueryItem(name: "limit", value: "24")
-        ])
+        // Vary both the trending window and offset so launches don't repeat
+        // the same first page of the weekly chart.
+        let window = ["day", "week", "month"].randomElement() ?? "week"
+        let offset = Int.random(in: 0...72)
+        return try await fetch(path: "tracks/trending", queryItems: [
+            URLQueryItem(name: "time", value: window),
+            URLQueryItem(name: "limit", value: "50"),
+            URLQueryItem(name: "offset", value: String(offset))
+        ]).shuffled()
     }
 
     func searchTracks(query: String) async throws -> [Track] {
@@ -201,7 +206,7 @@ struct InternetArchiveMusicCatalog: MusicCatalogProviding {
             URLQueryItem(name: "fl[]", value: "creator"),
             URLQueryItem(name: "fl[]", value: "licenseurl"),
             URLQueryItem(name: "rows", value: "16"),
-            URLQueryItem(name: "page", value: "1"),
+            URLQueryItem(name: "page", value: String(Int.random(in: 1...8))),
             URLQueryItem(name: "output", value: "json")
         ]
         var request = URLRequest(url: components.url!)
