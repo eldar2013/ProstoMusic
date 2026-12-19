@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 import MediaToolbox
+import MediaPlayer
 
 private final class AudioTapCookie {
     weak var owner: AudioPlayerService?
@@ -33,6 +34,7 @@ final class AudioPlayerService: ObservableObject {
     private var endObserver: NSObjectProtocol?
     private var streamURLRefresher: ((Track) async -> Track?)?
     private var retriedTrackIDs = Set<String>()
+    private var lastNowPlayingSecond = -1
 
     func setStreamURLRefresher(_ refresher: @escaping (Track) async -> Track?) {
         streamURLRefresher = refresher
@@ -40,6 +42,7 @@ final class AudioPlayerService: ObservableObject {
 
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
+        configureRemoteCommands()
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] time in
             Task { @MainActor in
                 guard let self else { return }
@@ -49,6 +52,11 @@ final class AudioPlayerService: ObservableObject {
                 }
                 self.isPlaying = self.player.timeControlStatus == .playing
                 self.isBuffering = self.player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+                let second = Int(self.currentTime)
+                if second != self.lastNowPlayingSecond {
+                    self.lastNowPlayingSecond = second
+                    self.updateNowPlayingInfo()
+                }
             }
         }
         timeControlObserver = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] player, _ in
@@ -82,6 +90,7 @@ final class AudioPlayerService: ObservableObject {
         }
         guard currentTrack?.id != track.id || currentTrack?.streamURL != track.streamURL else { return }
         currentTrack = track
+        updateNowPlayingInfo()
         errorMessage = nil
         isPlaying = false
         isBuffering = false
@@ -116,6 +125,7 @@ final class AudioPlayerService: ObservableObject {
             try AVAudioSession.sharedInstance().setActive(true)
             player.play()
             isPlaying = true
+            updateNowPlayingInfo()
             isBuffering = true
             errorMessage = nil
         } catch {
@@ -128,12 +138,15 @@ final class AudioPlayerService: ObservableObject {
         player.pause()
         isPlaying = false
         isBuffering = false
+        updateNowPlayingInfo()
     }
 
     func stop() {
         player.pause()
         player.replaceCurrentItem(with: nil)
         currentTrack = nil
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        lastNowPlayingSecond = -1
         currentTime = 0
         duration = 0
         audioLevel = 0
@@ -209,6 +222,7 @@ final class AudioPlayerService: ObservableObject {
 
     private func loadQueueTrack(_ track: Track) {
         currentTrack = track
+        updateNowPlayingInfo()
         currentTime = 0
         duration = track.duration
         isBuffering = true
@@ -331,6 +345,69 @@ final class AudioPlayerService: ObservableObject {
                 // Metering is optional; playback remains available if a source hides its audio track.
             }
         }
+    }
+
+
+    private func configureRemoteCommands() {
+        let center = MPRemoteCommandCenter.shared()
+
+        center.playCommand.isEnabled = true
+        center.pauseCommand.isEnabled = true
+        center.togglePlayPauseCommand.isEnabled = true
+        center.nextTrackCommand.isEnabled = true
+        center.previousTrackCommand.isEnabled = true
+        center.changePlaybackPositionCommand.isEnabled = true
+
+        center.playCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.play() }
+            return .success
+        }
+        center.pauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.pause() }
+            return .success
+        }
+        center.togglePlayPauseCommand.addTarget { [weak self] _ in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.isPlaying { self.pause() } else { self.play() }
+            }
+            return .success
+        }
+        center.nextTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.playNext() }
+            return .success
+        }
+        center.previousTrackCommand.addTarget { [weak self] _ in
+            Task { @MainActor in self?.playPrevious() }
+            return .success
+        }
+        center.changePlaybackPositionCommand.addTarget { [weak self] event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            Task { @MainActor in
+                guard let self, self.duration > 0 else { return }
+                self.player.seek(to: CMTime(seconds: event.positionTime, preferredTimescale: 600))
+                self.currentTime = event.positionTime
+                self.updateNowPlayingInfo()
+            }
+            return .success
+        }
+    }
+
+    private func updateNowPlayingInfo() {
+        guard let track = currentTrack else {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            return
+        }
+
+        var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+        info[MPMediaItemPropertyTitle] = track.title
+        info[MPMediaItemPropertyArtist] = track.artist
+        info[MPMediaItemPropertyAlbumTitle] = track.album
+        info[MPMediaItemPropertyPlaybackDuration] = duration > 0 ? duration : track.duration
+        info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
+        info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
+        info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
 
     fileprivate func updateAudioLevel(_ level: Double) {
