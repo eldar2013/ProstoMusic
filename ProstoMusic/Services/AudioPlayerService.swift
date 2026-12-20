@@ -13,7 +13,7 @@ private final class AudioTapCookie {
     init(owner: AudioPlayerService) { self.owner = owner }
 
     func shouldPublishSpectrum() -> Bool {
-        let now = CACurrentMediaTime()
+        let now = ProcessInfo.processInfo.systemUptime
         updateLock.lock()
         defer { updateLock.unlock() }
         guard now - lastSpectrumUpdate >= 0.075 else { return false }
