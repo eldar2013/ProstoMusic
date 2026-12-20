@@ -281,13 +281,30 @@ private struct CircularEqualizer: View {
     @ObservedObject var meter: AudioMeter
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
-            let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.0 : 0
-            Canvas { context, size in
-                drawVisualizer(in: &context, size: size, phase: phase, spectrum: meter.audioSpectrum)
+        GeometryReader { proxy in
+            let radius = min(proxy.size.width, proxy.size.height) * 0.43
+            let innerRadius = radius * 0.66
+            let discSize = max((innerRadius - 2) * 2, 0)
+            ZStack {
+                Circle()
+                    .fill(RadialGradient(
+                        colors: [Color(red: 0.19, green: 0.09, blue: 0.31).opacity(0.82),
+                                 Color(red: 0.10, green: 0.07, blue: 0.17).opacity(0.55)],
+                        center: .center, startRadius: 0, endRadius: innerRadius
+                    ))
+                    .frame(width: discSize, height: discSize)
+                Circle()
+                    .stroke(Color(red: 0.77, green: 0.32, blue: 0.98).opacity(0.22), lineWidth: 1)
+                    .frame(width: discSize + 2, height: discSize + 2)
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
+                    let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.0 : 0
+                    Canvas { context, size in
+                        drawVisualizer(in: &context, size: size, phase: phase, spectrum: meter.audioSpectrum)
+                    }
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityLabel("Круговой спектральный эквалайзер, реагирующий на музыку")
     }
 
@@ -302,14 +319,6 @@ private struct CircularEqualizer: View {
             Color(red: 0.77, green: 0.32, blue: 0.98),
             Color(red: 0.48, green: 0.38, blue: 1.0)
         ]
-
-        let disc = CGRect(x: center.x - innerRadius + 2, y: center.y - innerRadius + 2,
-                          width: (innerRadius - 2) * 2, height: (innerRadius - 2) * 2)
-        context.fill(Path(ellipseIn: disc), with: .radialGradient(
-            Gradient(colors: [Color(red: 0.19, green: 0.09, blue: 0.31).opacity(0.82),
-                              Color(red: 0.10, green: 0.07, blue: 0.17).opacity(0.55)]),
-            center: center, startRadius: 0, endRadius: innerRadius
-        ))
 
         let bands = spectrum.isEmpty ? Array(repeating: 0.0, count: 8) : spectrum
         let bandCount = bands.count
@@ -344,8 +353,6 @@ private struct CircularEqualizer: View {
             context.stroke(paths[index], with: .color(colors[index].opacity(0.82)),
                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
         }
-        context.stroke(Path(ellipseIn: disc.insetBy(dx: -1, dy: -1)),
-                       with: .color(colors[1].opacity(0.22)), lineWidth: 1)
     }
 }
 
