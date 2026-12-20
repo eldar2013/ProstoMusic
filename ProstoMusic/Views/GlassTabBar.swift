@@ -9,6 +9,7 @@ struct GlassTabItem: Identifiable, Hashable {
 struct GlassTabBar: View {
     @Binding var selection: Int
     let items: [GlassTabItem]
+    var useGlass: Bool = true
     @GestureState private var finger: CGFloat? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -105,7 +106,10 @@ struct GlassTabBar: View {
     }
 
     @ViewBuilder private var base: some View {
-        if opaque {
+        if !useGlass {
+            Capsule().fill(Color(uiColor: .secondarySystemBackground))
+                .overlay(Capsule().strokeBorder(.primary.opacity(0.14), lineWidth: 0.8))
+        } else if opaque {
             Capsule().fill(Color(white: 0.19))
         } else {
             #if compiler(>=6.2)
