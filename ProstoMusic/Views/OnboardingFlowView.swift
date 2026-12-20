@@ -126,14 +126,31 @@ struct OnboardingFlowView: View {
             Text("Выбери подписку, чтобы продолжить")
                 .font(.system(size: 16, weight: .medium)).foregroundStyle(muted)
                 .multilineTextAlignment(.center).padding(.top, 10)
+            VStack(spacing: 7) {
+                Label("ДЕМОНСТРАЦИЯ", systemImage: "info.circle.fill")
+                    .font(.system(size: 12, weight: .bold, design: .rounded))
+                    .tracking(1.1)
+                    .foregroundStyle(.orange)
+                Text("Подписка пока не подключена к App Store. Это макет экрана: реальные платежи не принимаются, деньги не списываются, подписка не оформляется и автопродления нет.")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(15)
+            .frame(maxWidth: .infinity)
+            .background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.orange.opacity(0.22), lineWidth: 1))
+            .padding(.top, 22)
             VStack(spacing: 13) {
                 planButton(title: "1 месяц", price: "149 ₽", detail: "Подписка на месяц")
                 planButton(title: "3 месяца", price: "359 ₽", detail: "Выгоднее на три месяца")
             }.padding(.top, 34)
             Button("Восстановить покупки") { }
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(muted).padding(.top, 24)
+                .disabled(true)
             Spacer()
-            Text("Покупки здесь демонстрационные. Списание средств не производится.")
+            Text("Демо-цены указаны только для примера. Никаких покупок или подписок эта страница не создаёт.")
                 .font(.system(size: 11)).foregroundStyle(muted.opacity(0.8))
                 .multilineTextAlignment(.center).padding(.bottom, 28)
         }
@@ -183,7 +200,7 @@ struct OnboardingFlowView: View {
                         .buttonStyle(.plain)
 
                         Spacer()
-                        Text("App Store")
+                        Text("Демо покупки")
                             .font(.system(size: 25, weight: .semibold))
                             .foregroundStyle(.white)
                         Spacer()
@@ -201,7 +218,7 @@ struct OnboardingFlowView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
                                 .padding(.top, 28)
 
-                            Text("Платная бесплатная музыка")
+                            Text("Демонстрация оформления")
                                 .font(.system(size: 27, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
@@ -220,7 +237,7 @@ struct OnboardingFlowView: View {
                             }
                             .padding(.top, 8)
 
-                            Text("Встроенные покупки")
+                            Text("Макет интерфейса, не App Store")
                                 .font(.system(size: 20))
                                 .foregroundStyle(Color.white.opacity(0.58))
                                 .padding(.top, 8)
@@ -254,9 +271,10 @@ struct OnboardingFlowView: View {
 
                                 Divider().overlay(.white.opacity(0.10)).padding(.horizontal, 24)
 
-                                Text("Аккаунт: eldarnahusev1@gmail.com")
-                                    .font(.system(size: 18))
-                                    .foregroundStyle(Color.white.opacity(0.58))
+                                Text("Платёжные данные не запрашиваются. Реального списания и оформления подписки нет.")
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.72))
+                                    .fixedSize(horizontal: false, vertical: true)
                                     .padding(.horizontal, 24)
                                     .padding(.vertical, 20)
                             }
@@ -271,7 +289,7 @@ struct OnboardingFlowView: View {
                         Image(systemName: "button.programmable")
                             .font(.system(size: 39, weight: .regular))
                             .foregroundStyle(Color(red: 0.20, green: 0.58, blue: 1.0))
-                        Text("Подтвердите боковой кнопкой")
+                        Text("Это демонстрация. Подтверждать оплату не нужно.")
                             .font(.system(size: 19, weight: .medium))
                             .foregroundStyle(.white)
                             .lineLimit(2)
