@@ -16,7 +16,7 @@ private final class AudioTapCookie {
         let now = ProcessInfo.processInfo.systemUptime
         updateLock.lock()
         defer { updateLock.unlock() }
-        guard now - lastSpectrumUpdate >= 0.075 else { return false }
+        guard now - lastSpectrumUpdate >= 0.18 else { return false }
         lastSpectrumUpdate = now
         return true
     }
@@ -60,7 +60,7 @@ final class AudioPlayerService: ObservableObject {
     init() {
         player.automaticallyWaitsToMinimizeStalling = true
         configureRemoteCommands()
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] time in
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self] time in
             Task { @MainActor in
                 guard let self else { return }
                 self.currentTime = max(time.seconds.isFinite ? time.seconds : 0, 0)
@@ -350,7 +350,7 @@ final class AudioPlayerService: ObservableObject {
                                 let value = samples[index]
                                 let sample = Double(value)
                                 sumSquares += sample * sample
-                                if index.isMultiple(of: 4), spectrumSamples.count < 2048 {
+                                if index.isMultiple(of: 8), spectrumSamples.count < 512 {
                                     spectrumSamples.append(value)
                                 }
                             }
