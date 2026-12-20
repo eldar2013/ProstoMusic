@@ -330,10 +330,10 @@ private struct CircularEqualizer: View {
             let length = 5 + idle * radius + (isAnimating ? amplitude * radius * 0.58 : 0)
             let outerRadius = min(innerRadius + length, radius)
             var bar = Path()
-            bar.move(to: CGPoint(x: center.x + cos(angle) * innerRadius,
-                                 y: center.y + sin(angle) * innerRadius))
-            bar.addLine(to: CGPoint(x: center.x + cos(angle) * outerRadius,
-                                    y: center.y + sin(angle) * outerRadius))
+            bar.move(to: CGPoint(x: center.x + cos(CGFloat(angle)) * innerRadius,
+                                 y: center.y + sin(CGFloat(angle)) * innerRadius))
+            bar.addLine(to: CGPoint(x: center.x + cos(CGFloat(angle)) * outerRadius,
+                                    y: center.y + sin(CGFloat(angle)) * outerRadius))
             let colorIndex = min(Int(Double(index) / Double(count) * Double(colors.count)), colors.count - 1)
             context.stroke(bar, with: .color(colors[colorIndex].opacity(0.82)),
                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
