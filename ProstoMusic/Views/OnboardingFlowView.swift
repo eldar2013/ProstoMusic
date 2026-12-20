@@ -126,18 +126,6 @@ struct OnboardingFlowView: View {
             Text("Выбери подписку, чтобы продолжить")
                 .font(.system(size: 16, weight: .medium)).foregroundStyle(muted)
                 .multilineTextAlignment(.center).padding(.top, 10)
-            VStack(spacing: 7) {
-                Text("Покупка временно недоступна.")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(muted)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(15)
-            .frame(maxWidth: .infinity)
-            .background(.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
-            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.orange.opacity(0.22), lineWidth: 1))
-            .padding(.top, 22)
             VStack(spacing: 13) {
                 planButton(title: "1 месяц", price: "149 ₽", detail: "Подписка на месяц")
                 planButton(title: "3 месяца", price: "359 ₽", detail: "Выгоднее на три месяца")
@@ -154,9 +142,6 @@ struct OnboardingFlowView: View {
                     .disabled(true)
             }
             Spacer()
-            Text("")
-                .font(.system(size: 11)).foregroundStyle(muted.opacity(0.8))
-                .multilineTextAlignment(.center).padding(.bottom, 28)
         }
         .padding(.horizontal, 25)
     }
