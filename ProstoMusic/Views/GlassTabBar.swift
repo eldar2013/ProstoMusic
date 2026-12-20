@@ -11,6 +11,7 @@ struct GlassTabBar: View {
     let items: [GlassTabItem]
     @GestureState private var finger: CGFloat? = nil
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
     private let accent = Color(red: 1, green: 0.65, blue: 0.25)
     private let height: CGFloat = 66
@@ -38,7 +39,7 @@ struct GlassTabBar: View {
         let index = min(items.count - 1, max(0, Int((x - inset) / cell)))
         return ZStack {
             base
-            Capsule().fill(Color.primary.opacity(0.32))
+            Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
                 .frame(width: cell, height: height - 2 * inset)
                 .position(x: resting, y: height / 2)
                 .opacity(down ? 0 : 1)
@@ -72,7 +73,7 @@ struct GlassTabBar: View {
             .frame(width: width, height: height)
             if down {
                 Capsule().strokeBorder(AngularGradient(colors: [.yellow, .mint, .orange, .white.opacity(0.25), .pink, .purple, .cyan, .yellow], center: .center), lineWidth: 1.5)
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.46), lineWidth: 0.6))
+                    .overlay(Capsule().strokeBorder(.primary.opacity(0.28), lineWidth: 0.6))
                     .overlay(Capsule().stroke(.black.opacity(0.55), lineWidth: 0.8).padding(-0.7))
                     .frame(width: lensW, height: lensH)
                     .position(x: x, y: height / 2)
@@ -119,6 +120,6 @@ struct GlassTabBar: View {
 
     private var material: some View {
         Capsule().fill(.ultraThinMaterial)
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.18), lineWidth: 0.8))
+            .overlay(Capsule().strokeBorder(.primary.opacity(0.16), lineWidth: 0.8))
     }
 }
