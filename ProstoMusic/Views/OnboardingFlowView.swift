@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct OnboardingFlowView: View {
     let onFinish: () -> Void
@@ -44,17 +45,19 @@ struct OnboardingFlowView: View {
         }
         .sheet(isPresented: $showingFakePurchase) {
             fakePurchaseSheet
-                .presentationDetents([.height(350)])
+                .presentationDetents([.height(410)])
                 .presentationDragIndicator(.visible)
-                .presentationCornerRadius(30)
+                .presentationCornerRadius(28)
+                .presentationBackground(.regularMaterial)
         }
     }
 
     private var welcomePage: some View {
         VStack(spacing: 0) {
             Spacer()
-            Image("Без названия19_20261216183453")
+            Image(uiImage: UIImage(named: "AppIcon") ?? UIImage(systemName: "music.note")!)
                 .resizable().scaledToFit().frame(width: 210, height: 210)
+                .clipShape(RoundedRectangle(cornerRadius: 46, style: .continuous))
                 .shadow(color: .orange.opacity(0.25), radius: 30, y: 12)
                 .offset(y: rocketVisible ? 0 : 520)
                 .opacity(rocketVisible ? 1 : 0.3)
@@ -112,18 +115,7 @@ struct OnboardingFlowView: View {
                 .multilineTextAlignment(.center).padding(.bottom, 28)
         }
         .padding(.horizontal, 25)
-        .overlay(alignment: .topTrailing) {
-            if let subscriptionStartedAt {
-                TimelineView(.periodic(from: subscriptionStartedAt, by: 0.1)) { context in
-                    Text(String(format: "%.1f сек", min(3, max(0, context.date.timeIntervalSince(subscriptionStartedAt)))))
-                        .font(.system(size: 11, weight: .medium, design: .rounded).monospacedDigit())
-                        .foregroundStyle(muted.opacity(0.65))
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .padding(.top, 12).padding(.trailing, 16)
-                }
-            }
-        }
+
     }
 
     private func planButton(title: String, price: String, detail: String) -> some View {
@@ -147,33 +139,44 @@ struct OnboardingFlowView: View {
     }
 
     private var fakePurchaseSheet: some View {
-        VStack(spacing: 18) {
-            Capsule().fill(foreground.opacity(0.18)).frame(width: 38, height: 5).padding(.top, 8)
-            Image(systemName: "apple.logo").font(.system(size: 30)).foregroundStyle(foreground)
-            Text("Подтверждение подписки")
-                .font(.system(size: 21, weight: .bold, design: .rounded)).foregroundStyle(foreground)
-            Text("ProstoMusic · \(selectedPlan ?? "Подписка")")
-                .font(.system(size: 15, weight: .medium)).foregroundStyle(muted)
-            if let subscriptionStartedAt {
-                TimelineView(.periodic(from: subscriptionStartedAt, by: 0.1)) { context in
-                    let elapsed = min(3, max(0, context.date.timeIntervalSince(subscriptionStartedAt)))
-                    VStack(spacing: 7) {
-                        ProgressView(value: elapsed, total: 3).tint(.orange)
-                        Text("Общее время: \(String(format: "%.1f", elapsed)) сек")
-                            .font(.system(size: 13, weight: .medium, design: .rounded).monospacedDigit())
-                            .foregroundStyle(muted)
-                    }
+        VStack(spacing: 0) {
+            Capsule().fill(foreground.opacity(0.18)).frame(width: 36, height: 5).padding(.top, 10)
+            HStack(spacing: 12) {
+                Image(uiImage: UIImage(named: "AppIcon") ?? UIImage(systemName: "music.note")!)
+                    .resizable().scaledToFit().frame(width: 48, height: 48)
+                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ProstoMusic").font(.system(size: 17, weight: .semibold))
+                    Text("Подписка · \(selectedPlan ?? "Тариф")")
+                        .font(.system(size: 13)).foregroundStyle(muted)
                 }
+                Spacer()
             }
-            Text("Это демонстрация. Реальная покупка не выполняется.")
-                .font(.system(size: 12)).foregroundStyle(muted).multilineTextAlignment(.center)
-            Button("Закрыть") { showingFakePurchase = false }
-                .font(.system(size: 16, weight: .semibold)).foregroundStyle(foreground)
-                .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay(Capsule().stroke(foreground.opacity(0.15), lineWidth: 1))
+            .foregroundStyle(foreground).padding(.top, 26)
+            Divider().padding(.vertical, 20)
+            Text("Подтверждение покупки")
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+                .foregroundStyle(foreground)
+            Text(selectedPlan == "1 месяц" ? "149 ₽" : "359 ₽")
+                .font(.system(size: 34, weight: .bold, design: .rounded))
+                .foregroundStyle(foreground).padding(.top, 8)
+            Text("Демо-окно. Деньги не списываются.")
+                .font(.system(size: 13)).foregroundStyle(muted)
+                .multilineTextAlignment(.center).padding(.top, 8)
+            Spacer(minLength: 22)
+            HStack(spacing: 12) {
+                Button("Отмена") { showingFakePurchase = false }
+                    .frame(maxWidth: .infinity).padding(.vertical, 15)
+                    .background(.ultraThinMaterial, in: Capsule())
+                Button("Подтвердить") { showingFakePurchase = false }
+                    .frame(maxWidth: .infinity).padding(.vertical, 15)
+                    .background(foreground, in: Capsule())
+                    .foregroundStyle(colorScheme == .dark ? .black : .white)
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .buttonStyle(.plain).padding(.bottom, 28)
         }
-        .padding(.horizontal, 25).padding(.bottom, 20)
+        .padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.regularMaterial)
         .preferredColorScheme(colorScheme)
@@ -207,7 +210,7 @@ struct OnboardingFlowView: View {
         let start = Date()
         subscriptionStartedAt = start
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(5))
             guard subscriptionStartedAt == start else { return }
             showingFakePurchase = false
             withAnimation(.spring(response: 0.42, dampingFraction: 0.84)) { showingJoke = true }
