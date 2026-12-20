@@ -200,7 +200,7 @@ struct OnboardingFlowView: View {
                         .buttonStyle(.plain)
 
                         Spacer()
-                        Text("Демо покупки")
+                        Text("Покупка ProstoMusic")
                             .font(.system(size: 25, weight: .semibold))
                             .foregroundStyle(.white)
                         Spacer()
@@ -218,7 +218,7 @@ struct OnboardingFlowView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
                                 .padding(.top, 28)
 
-                            Text("Демонстрация оформления")
+                            Text("ProstoMusic Premium")
                                 .font(.system(size: 27, weight: .semibold))
                                 .foregroundStyle(.white)
                                 .multilineTextAlignment(.center)
@@ -237,7 +237,7 @@ struct OnboardingFlowView: View {
                             }
                             .padding(.top, 8)
 
-                            Text("Макет интерфейса, не App Store")
+                            Text("Встроенная покупка")
                                 .font(.system(size: 20))
                                 .foregroundStyle(Color.white.opacity(0.58))
                                 .padding(.top, 8)
@@ -271,7 +271,7 @@ struct OnboardingFlowView: View {
 
                                 Divider().overlay(.white.opacity(0.10)).padding(.horizontal, 24)
 
-                                Text("Платёжные данные не запрашиваются. Реального списания и оформления подписки нет.")
+                                Text("Подписка ProstoMusic Premium")
                                     .font(.system(size: 16, weight: .medium))
                                     .foregroundStyle(Color.white.opacity(0.72))
                                     .fixedSize(horizontal: false, vertical: true)
@@ -289,7 +289,7 @@ struct OnboardingFlowView: View {
                         Image(systemName: "button.programmable")
                             .font(.system(size: 39, weight: .regular))
                             .foregroundStyle(Color(red: 0.20, green: 0.58, blue: 1.0))
-                        Text("Это демонстрация. Подтверждать оплату не нужно.")
+                        Text("Подтвердите покупку боковой кнопкой")
                             .font(.system(size: 19, weight: .medium))
                             .foregroundStyle(.white)
                             .lineLimit(2)
