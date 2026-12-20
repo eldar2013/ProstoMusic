@@ -334,7 +334,9 @@ final class AudioPlayerService: ObservableObject {
                         guard status == noErr else { return }
                         let cookie = Unmanaged<AudioTapCookie>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
                         guard let owner = cookie.owner else { return }
-                        let publishSpectrum = cookie.shouldPublishSpectrum()
+                        // Publish metering at a bounded UI rate. Publishing @Published values
+                        // for every audio render callback forces the whole player view to redraw.
+                        guard cookie.shouldPublishSpectrum() else { return }
                         let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
                         var sumSquares = 0.0
                         var sampleCount = 0
@@ -348,7 +350,7 @@ final class AudioPlayerService: ObservableObject {
                                 let value = samples[index]
                                 let sample = Double(value)
                                 sumSquares += sample * sample
-                                if publishSpectrum, index.isMultiple(of: 4), spectrumSamples.count < 2048 {
+                                if index.isMultiple(of: 4), spectrumSamples.count < 2048 {
                                     spectrumSamples.append(value)
                                 }
                             }
@@ -358,9 +360,7 @@ final class AudioPlayerService: ObservableObject {
                         let rms = min(sqrt(sumSquares / Double(sampleCount)) * 3.2, 1)
                         Task { @MainActor in
                             owner.updateAudioLevel(rms)
-                            if publishSpectrum {
-                                owner.updateAudioSpectrum(spectrumSamples)
-                            }
+                            owner.updateAudioSpectrum(spectrumSamples)
                         }
                     }
                 )
