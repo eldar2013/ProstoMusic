@@ -15,6 +15,29 @@ struct OnboardingFlowView: View {
 
     private var foreground: Color { colorScheme == .dark ? .white : .black }
     private var muted: Color { foreground.opacity(0.62) }
+    private var purchaseBackground: Color {
+        colorScheme == .dark
+            ? Color(red: 0.075, green: 0.075, blue: 0.085)
+            : Color(red: 0.985, green: 0.985, blue: 1.0)
+    }
+    private var purchaseCardBackground: Color {
+        colorScheme == .dark
+            ? Color(red: 0.13, green: 0.13, blue: 0.15)
+            : Color.white
+    }
+    private var selectedPrice: String {
+        selectedPlan == "1 месяц" ? "149 ₽" : "359 ₽"
+    }
+
+    private var appLogo: UIImage {
+        if let url = Bundle.main.url(
+            forResource: "Без названия19_20261216183453",
+            withExtension: "png"
+        ), let image = UIImage(contentsOfFile: url.path) {
+            return image
+        }
+        return UIImage(systemName: "music.note")!
+    }
 
     var body: some View {
         ZStack {
@@ -43,19 +66,16 @@ struct OnboardingFlowView: View {
             withAnimation(.easeOut(duration: 0.72).delay(1.05)) { welcomeTextVisible = true }
             withAnimation(.easeIn(duration: 0.35).delay(2.0)) { nextVisible = true }
         }
-        .sheet(isPresented: $showingFakePurchase) {
+        .fullScreenCover(isPresented: $showingFakePurchase) {
             fakePurchaseSheet
-                .presentationDetents([.height(410)])
-                .presentationDragIndicator(.visible)
-                .presentationCornerRadius(28)
-                .presentationBackground(.regularMaterial)
+                .presentationBackground(.clear)
         }
     }
 
     private var welcomePage: some View {
         VStack(spacing: 0) {
             Spacer()
-            Image(uiImage: UIImage(named: "AppIcon") ?? UIImage(systemName: "music.note")!)
+            Image(uiImage: appLogo)
                 .resizable().scaledToFit().frame(width: 210, height: 210)
                 .clipShape(RoundedRectangle(cornerRadius: 46, style: .continuous))
                 .shadow(color: .orange.opacity(0.25), radius: 30, y: 12)
@@ -95,8 +115,10 @@ struct OnboardingFlowView: View {
     private var subscriptionPage: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 35)
-            Image(systemName: "music.note").font(.system(size: 42, weight: .medium))
-                .foregroundStyle(.orange).padding(.bottom, 22)
+            Image(uiImage: appLogo)
+                .resizable().scaledToFit().frame(width: 72, height: 72)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(.bottom, 22)
             Text("ProstoMusic Premium")
                 .font(.system(size: 30, weight: .bold, design: .rounded))
                 .foregroundStyle(foreground).multilineTextAlignment(.center)
@@ -115,7 +137,6 @@ struct OnboardingFlowView: View {
                 .multilineTextAlignment(.center).padding(.bottom, 28)
         }
         .padding(.horizontal, 25)
-
     }
 
     private func planButton(title: String, price: String, detail: String) -> some View {
@@ -139,46 +160,141 @@ struct OnboardingFlowView: View {
     }
 
     private var fakePurchaseSheet: some View {
-        VStack(spacing: 0) {
-            Capsule().fill(foreground.opacity(0.18)).frame(width: 36, height: 5).padding(.top, 10)
-            HStack(spacing: 12) {
-                Image(uiImage: UIImage(named: "AppIcon") ?? UIImage(systemName: "music.note")!)
-                    .resizable().scaledToFit().frame(width: 48, height: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("ProstoMusic").font(.system(size: 17, weight: .semibold))
-                    Text("Подписка · \(selectedPlan ?? "Тариф")")
-                        .font(.system(size: 13)).foregroundStyle(muted)
+        ZStack {
+            Color.black.opacity(colorScheme == .dark ? 0.58 : 0.34)
+                .ignoresSafeArea()
+
+            VStack(spacing: 0) {
+                HStack {
+                    Button {
+                        showingFakePurchase = false
+                    } label: {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 21, weight: .medium))
+                            .foregroundStyle(foreground)
+                            .frame(width: 54, height: 54)
+                            .background(purchaseCardBackground, in: Circle())
+                            .overlay(Circle().stroke(foreground.opacity(0.08), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+
+                    Spacer(minLength: 8)
+                    HStack(spacing: 9) {
+                        Image(systemName: "apple.logo")
+                            .font(.system(size: 28, weight: .medium))
+                        Text("Встроенная покупка")
+                            .font(.system(size: 23, weight: .bold))
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .foregroundStyle(foreground)
+                    Spacer(minLength: 8)
+
+                    Text("ДЕМО")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(.orange)
+                        .padding(.horizontal, 8).padding(.vertical, 5)
+                        .background(.orange.opacity(0.12), in: Capsule())
                 }
-                Spacer()
+                .padding(.top, 12)
+
+                Spacer(minLength: 18)
+
+                Image(uiImage: appLogo)
+                    .resizable().scaledToFit()
+                    .frame(width: 154, height: 154)
+                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
+                    .shadow(color: .black.opacity(0.13), radius: 16, y: 7)
+
+                Text("Платная бесплатная музыка")
+                    .font(.system(size: 27, weight: .bold))
+                    .foregroundStyle(foreground)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 28)
+
+                HStack(spacing: 8) {
+                    Text("ProstoMusic")
+                        .font(.system(size: 24, weight: .medium))
+                        .foregroundStyle(foreground.opacity(0.82))
+                    Text("6+")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(muted)
+                        .padding(.horizontal, 7).padding(.vertical, 2)
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(muted.opacity(0.65), lineWidth: 1))
+                }
+                .padding(.top, 12)
+
+                Text("Встроенная покупка · демонстрация")
+                    .font(.system(size: 20, weight: .regular))
+                    .foregroundStyle(muted)
+                    .padding(.top, 12)
+
+                Spacer(minLength: 22)
+
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(selectedPrice)
+                            .font(.system(size: 34, weight: .bold))
+                            .foregroundStyle(foreground)
+                        Text("Единовременный платёж")
+                            .font(.system(size: 22, weight: .regular))
+                            .foregroundStyle(muted)
+                    }
+                    .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 22)
+
+                    Divider().overlay(muted.opacity(0.18))
+                        .padding(.horizontal, 28)
+
+                    HStack(spacing: 14) {
+                        Text("Вы приобретаете демонстрационную лицензию. Средства не списываются.")
+                            .font(.system(size: 18, weight: .regular))
+                            .foregroundStyle(foreground)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 20, weight: .medium))
+                            .foregroundStyle(muted.opacity(0.55))
+                    }
+                    .padding(.horizontal, 28).padding(.vertical, 24)
+
+                    Divider().overlay(muted.opacity(0.18))
+                        .padding(.horizontal, 28)
+
+                    Text("Аккаунт: демо-режим")
+                        .font(.system(size: 20, weight: .regular))
+                        .foregroundStyle(muted)
+                        .padding(.horizontal, 28).padding(.vertical, 22)
+                }
+                .background(purchaseCardBackground, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .stroke(foreground.opacity(0.06), lineWidth: 1))
+
+                Spacer(minLength: 28)
+
+                HStack(spacing: 14) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 42, weight: .regular))
+                        .foregroundStyle(Color.blue)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Это демонстрация")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(foreground)
+                        Text("Подтверждение не требуется. Деньги не списываются.")
+                            .font(.system(size: 13, weight: .regular))
+                            .foregroundStyle(muted)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 22)
+                .padding(.bottom, 18)
             }
-            .foregroundStyle(foreground).padding(.top, 26)
-            Divider().padding(.vertical, 20)
-            Text("Подтверждение покупки")
-                .font(.system(size: 22, weight: .bold, design: .rounded))
-                .foregroundStyle(foreground)
-            Text(selectedPlan == "1 месяц" ? "149 ₽" : "359 ₽")
-                .font(.system(size: 34, weight: .bold, design: .rounded))
-                .foregroundStyle(foreground).padding(.top, 8)
-            Text("Демо-окно. Деньги не списываются.")
-                .font(.system(size: 13)).foregroundStyle(muted)
-                .multilineTextAlignment(.center).padding(.top, 8)
-            Spacer(minLength: 22)
-            HStack(spacing: 12) {
-                Button("Отмена") { showingFakePurchase = false }
-                    .frame(maxWidth: .infinity).padding(.vertical, 15)
-                    .background(.ultraThinMaterial, in: Capsule())
-                Button("Подтвердить") { showingFakePurchase = false }
-                    .frame(maxWidth: .infinity).padding(.vertical, 15)
-                    .background(foreground, in: Capsule())
-                    .foregroundStyle(colorScheme == .dark ? .black : .white)
-            }
-            .font(.system(size: 15, weight: .semibold))
-            .buttonStyle(.plain).padding(.bottom, 28)
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(purchaseBackground, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
+                .stroke(foreground.opacity(0.08), lineWidth: 1))
+            .padding(3)
         }
-        .padding(.horizontal, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial)
         .preferredColorScheme(colorScheme)
     }
 
