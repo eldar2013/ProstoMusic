@@ -5,6 +5,7 @@ struct PlayerView: View {
     let queue: [Track]
     let sourceTracks: [Track]
     @ObservedObject var audioPlayer: AudioPlayerService
+    var useGlass: Bool = true
     var onDownload: (Track) -> Void = { _ in }
     var onFavorite: (Track) -> Void = { _ in }
     var isDownloaded = false
@@ -30,14 +31,13 @@ struct PlayerView: View {
                 ZStack {
                     if showsEqualizer {
                         CircularEqualizer(isAnimating: isPlaying, meter: audioPlayer.meter)
-                            .transition(.opacity)
                     } else {
                         TrackArtwork(track: displayedTrack, isAnimating: isPlaying)
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 9).stroke(.primary.opacity(0.35), lineWidth: 0.8))
                             .shadow(color: .black.opacity(0.3), radius: 24, y: 12)
-                            .transition(.scale.combined(with: .opacity))
+
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -154,7 +154,7 @@ struct PlayerView: View {
                         .foregroundStyle(.primary)
                         .padding(.horizontal, 18)
                         .frame(height: 56)
-                        .modifier(PlayerGlassCapsule())
+                        .modifier(PlayerGlassCapsule(useGlass: useGlass))
                     }
                     .buttonStyle(.plain)
 
@@ -167,7 +167,7 @@ struct PlayerView: View {
                         }
                         .foregroundStyle(.primary)
                         .frame(width: 92, height: 56)
-                        .modifier(PlayerGlassCapsule())
+                        .modifier(PlayerGlassCapsule(useGlass: useGlass))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Показать источники этой песни")
@@ -236,7 +236,7 @@ struct PlayerView: View {
                     .font(.system(size: 19, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 42, height: 42)
-                    .modifier(PlayerGlassCircle())
+                    .modifier(PlayerGlassCircle(useGlass: useGlass))
             }
             Button {
                 audioPlayer.stop()
@@ -246,7 +246,7 @@ struct PlayerView: View {
                     .font(.system(size: 15, weight: .bold))
                     .foregroundStyle(.primary)
                     .frame(width: 42, height: 42)
-                    .modifier(PlayerGlassCircle())
+                    .modifier(PlayerGlassCircle(useGlass: useGlass))
             }.accessibilityLabel("Остановить и закрыть песню")
             Spacer(minLength: 0)
             Text(track.title)
@@ -256,15 +256,13 @@ struct PlayerView: View {
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
             Button {
-                withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
-                    showsEqualizer.toggle()
-                }
+                showsEqualizer.toggle()
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(.primary)
                     .frame(width: 42, height: 42)
-                    .modifier(PlayerGlassCircle())
+                    .modifier(PlayerGlassCircle(useGlass: useGlass))
             }
             .accessibilityLabel(showsEqualizer ? "Показать обложку" : "Показать эквалайзер")
         }
@@ -381,14 +379,22 @@ private struct WaveformProgress: View {
 }
 
 private struct PlayerGlassCapsule: ViewModifier {
+    var useGlass: Bool
+
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: Capsule())
-        } else { fallback(content) }
-        #else
-        fallback(content)
-        #endif
+        if !useGlass {
+            content
+                .background(Color.primary.opacity(0.07), in: Capsule())
+                .overlay(Capsule().strokeBorder(.primary.opacity(0.2), lineWidth: 0.8))
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular, in: Capsule())
+            } else { fallback(content) }
+            #else
+            fallback(content)
+            #endif
+        }
     }
 
     private func fallback(_ content: Content) -> some View {
@@ -400,18 +406,26 @@ private struct PlayerGlassCapsule: ViewModifier {
 }
 
 private struct PlayerGlassCircle: ViewModifier {
+    var useGlass: Bool
+
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular, in: Circle())
+        if !useGlass {
+            content
+                .background(Color.primary.opacity(0.07), in: Circle())
+                .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8))
         } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular, in: Circle())
+            } else {
+                content.background(.ultraThinMaterial, in: Circle())
+                    .overlay(Circle().stroke(.primary.opacity(0.3), lineWidth: 0.8))
+            }
+            #else
             content.background(.ultraThinMaterial, in: Circle())
                 .overlay(Circle().stroke(.primary.opacity(0.3), lineWidth: 0.8))
+            #endif
         }
-        #else
-        content.background(.ultraThinMaterial, in: Circle())
-            .overlay(Circle().stroke(.primary.opacity(0.3), lineWidth: 0.8))
-        #endif
     }
 }
 
