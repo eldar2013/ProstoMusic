@@ -175,7 +175,7 @@ final class AudioPlayerService: ObservableObject {
         currentTime = 0
         duration = 0
         meter.audioLevel = 0
-        meter.audioSpectrum = Array(repeating: 0, count: 8)
+        meter.meter.audioSpectrum = Array(repeating: 0, count: 8)
         isPlaying = false
         isBuffering = false
         errorMessage = nil
@@ -255,7 +255,7 @@ final class AudioPlayerService: ObservableObject {
         errorMessage = nil
         player.pause()
         meter.audioLevel = 0
-        audioSpectrum = Array(repeating: 0, count: 8)
+        meter.audioSpectrum = Array(repeating: 0, count: 8)
         audioTap = nil
         audioMix = nil
         player.replaceCurrentItem(with: AVPlayerItem(url: track.streamURL))
