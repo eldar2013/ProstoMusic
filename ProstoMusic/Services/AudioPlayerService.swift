@@ -174,7 +174,7 @@ final class AudioPlayerService: ObservableObject {
         lastNowPlayingSecond = -1
         currentTime = 0
         duration = 0
-        meter.meter.audioLevel = 0
+        meter.audioLevel = 0
         meter.audioSpectrum = Array(repeating: 0, count: 8)
         isPlaying = false
         isBuffering = false
