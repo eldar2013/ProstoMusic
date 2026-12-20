@@ -142,9 +142,17 @@ struct OnboardingFlowView: View {
                 planButton(title: "1 месяц", price: "149 ₽", detail: "Подписка на месяц")
                 planButton(title: "3 месяца", price: "359 ₽", detail: "Выгоднее на три месяца")
             }.padding(.top, 34)
-            Button("Восстановить покупки") { }
-                .font(.system(size: 15, weight: .semibold)).foregroundStyle(muted).padding(.top, 24)
-                .disabled(true)
+            if showingFakePurchase {
+                Text("При выполнении операции произошла ошибка")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(muted)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 24)
+            } else {
+                Button("Восстановить покупки") { }
+                    .font(.system(size: 15, weight: .semibold)).foregroundStyle(muted).padding(.top, 24)
+                    .disabled(true)
+            }
             Spacer()
             Text("Покупки и восстановление подписки станут доступны после подключения App Store.")
                 .font(.system(size: 11)).foregroundStyle(muted.opacity(0.8))
