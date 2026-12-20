@@ -25,9 +25,7 @@ struct OnboardingFlowView: View {
             ? Color(red: 0.13, green: 0.13, blue: 0.15)
             : Color.white
     }
-    private var selectedPrice: String {
-        selectedPlan == "1 месяц" ? "149 ₽" : "359 ₽"
-    }
+    private var selectedPrice: String { "1.80 $" }
 
     private var appLogo: UIImage {
         if let url = Bundle.main.url(
@@ -189,11 +187,7 @@ struct OnboardingFlowView: View {
                     .foregroundStyle(foreground)
                     Spacer(minLength: 8)
 
-                    Text("ДЕМО")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.orange)
-                        .padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(.orange.opacity(0.12), in: Capsule())
+                    Color.clear.frame(width: 1, height: 1)
                 }
                 .padding(.top, 12)
 
@@ -223,7 +217,7 @@ struct OnboardingFlowView: View {
                 }
                 .padding(.top, 12)
 
-                Text("Встроенная покупка · демонстрация")
+                Text("Встроенная покупка")
                     .font(.system(size: 20, weight: .regular))
                     .foregroundStyle(muted)
                     .padding(.top, 12)
@@ -245,7 +239,7 @@ struct OnboardingFlowView: View {
                         .padding(.horizontal, 28)
 
                     HStack(spacing: 14) {
-                        Text("Вы приобретаете демонстрационную лицензию. Средства не списываются.")
+                        Text("Вы приобретаете лицензию. См. сведения о лицензии.")
                             .font(.system(size: 18, weight: .regular))
                             .foregroundStyle(foreground)
                             .fixedSize(horizontal: false, vertical: true)
@@ -258,7 +252,7 @@ struct OnboardingFlowView: View {
                     Divider().overlay(muted.opacity(0.18))
                         .padding(.horizontal, 28)
 
-                    Text("Аккаунт: демо-режим")
+                    Text("Аккаунт: eldarnahusev1@gmail.com")
                         .font(.system(size: 20, weight: .regular))
                         .foregroundStyle(muted)
                         .padding(.horizontal, 28).padding(.vertical, 22)
@@ -274,10 +268,10 @@ struct OnboardingFlowView: View {
                         .font(.system(size: 42, weight: .regular))
                         .foregroundStyle(Color.blue)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Это демонстрация")
+                        Text("Подтвердите боковой кнопкой")
                             .font(.system(size: 19, weight: .semibold))
                             .foregroundStyle(foreground)
-                        Text("Подтверждение не требуется. Деньги не списываются.")
+                        Text("Демонстрационный экран. Деньги не списываются.")
                             .font(.system(size: 13, weight: .regular))
                             .foregroundStyle(muted)
                     }
