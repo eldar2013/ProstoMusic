@@ -119,6 +119,6 @@ struct GlassTabBar: View {
 
     private var material: some View {
         Capsule().fill(.ultraThinMaterial)
-            .overlay(Capsule().strokeBorder(.white.opacity(0.23), lineWidth: 0.8))
+            .overlay(Capsule().strokeBorder(.primary.opacity(0.18), lineWidth: 0.8))
     }
 }
