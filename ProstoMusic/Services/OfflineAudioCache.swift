@@ -8,6 +8,7 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
     private let lock = NSLock()
     private var continuation: CheckedContinuation<URL, Error>?
     private var session: URLSession?
+    private var downloadTask: URLSessionDownloadTask?
 
     init(destination: URL, progress: @escaping @Sendable (Double) -> Void) {
         self.destination = destination
@@ -15,15 +16,24 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
     }
 
     func download(from url: URL) async throws -> URL {
-        try await withCheckedThrowingContinuation { continuation in
-            self.continuation = continuation
-            let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
-            self.session = session
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 90
-            request.setValue("audio/*,application/octet-stream,*/*;q=0.8", forHTTPHeaderField: "Accept")
-            request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
-            session.downloadTask(with: request).resume()
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.lock()
+                self.continuation = continuation
+                let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+                self.session = session
+                var request = URLRequest(url: url)
+                request.timeoutInterval = 90
+                request.setValue("audio/*,application/octet-stream,*/*;q=0.8", forHTTPHeaderField: "Accept")
+                request.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1", forHTTPHeaderField: "User-Agent")
+                let task = session.downloadTask(with: request)
+                self.downloadTask = task
+                let cancelled = Task.isCancelled
+                lock.unlock()
+                if cancelled { self.cancel() } else { task.resume() }
+            }
+        } onCancel: {
+            self.cancel()
         }
     }
 
@@ -73,12 +83,21 @@ private final class AudioDownloadDelegate: NSObject, URLSessionDownloadDelegate,
         )))
     }
 
+    func cancel() {
+        lock.lock()
+        let task = downloadTask
+        lock.unlock()
+        task?.cancel()
+        finish(.failure(CancellationError()))
+    }
+
     private func finish(_ result: Result<URL, Error>) {
         lock.lock()
         let continuation = self.continuation
         self.continuation = nil
         let session = self.session
         self.session = nil
+        self.downloadTask = nil
         lock.unlock()
         guard let continuation else { return }
         session?.finishTasksAndInvalidate()
@@ -92,6 +111,7 @@ private final class HLSAssetDownloadDelegate: NSObject, AVAssetDownloadDelegate,
     private let lock = NSLock()
     private var continuation: CheckedContinuation<URL, Error>?
     private var session: AVAssetDownloadURLSession?
+    private var assetTask: AVAssetDownloadTask?
     private var completed = false
 
     init(destination: URL, progress: @escaping @Sendable (Double) -> Void) {
@@ -101,18 +121,27 @@ private final class HLSAssetDownloadDelegate: NSObject, AVAssetDownloadDelegate,
     }
 
     func download(from url: URL, title: String) async throws -> URL {
-        try await withCheckedThrowingContinuation { continuation in
-            self.continuation = continuation
-            let configuration = URLSessionConfiguration.default
-            configuration.timeoutIntervalForResource = 60 * 60 * 4
-            let session = AVAssetDownloadURLSession(configuration: configuration, assetDownloadDelegate: self, delegateQueue: OperationQueue())
-            self.session = session
-            let asset = AVURLAsset(url: url)
-            guard let task = session.makeAssetDownloadTask(asset: asset, assetTitle: title, assetArtworkData: nil, options: nil) else {
-                finish(.failure(URLError(.cannotCreateFile)))
-                return
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.lock()
+                self.continuation = continuation
+                let configuration = URLSessionConfiguration.default
+                configuration.timeoutIntervalForResource = 60 * 60 * 4
+                let session = AVAssetDownloadURLSession(configuration: configuration, assetDownloadDelegate: self, delegateQueue: OperationQueue())
+                self.session = session
+                let asset = AVURLAsset(url: url)
+                guard let task = session.makeAssetDownloadTask(asset: asset, assetTitle: title, assetArtworkData: nil, options: nil) else {
+                    lock.unlock()
+                    finish(.failure(URLError(.cannotCreateFile)))
+                    return
+                }
+                self.assetTask = task
+                let cancelled = Task.isCancelled
+                lock.unlock()
+                if cancelled { self.cancel() } else { task.resume() }
             }
-            task.resume()
+        } onCancel: {
+            self.cancel()
         }
     }
 
@@ -150,6 +179,14 @@ private final class HLSAssetDownloadDelegate: NSObject, AVAssetDownloadDelegate,
         )))
     }
 
+    func cancel() {
+        lock.lock()
+        let task = assetTask
+        lock.unlock()
+        task?.cancel()
+        finish(.failure(CancellationError()))
+    }
+
     private func finish(_ result: Result<URL, Error>) {
         lock.lock()
         guard !completed else { lock.unlock(); return }
@@ -158,6 +195,7 @@ private final class HLSAssetDownloadDelegate: NSObject, AVAssetDownloadDelegate,
         self.continuation = nil
         let session = self.session
         self.session = nil
+        self.assetTask = nil
         lock.unlock()
         session?.finishTasksAndInvalidate()
         continuation?.resume(with: result)

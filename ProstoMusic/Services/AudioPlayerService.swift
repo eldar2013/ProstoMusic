@@ -20,6 +20,7 @@ final class AudioPlayerService: ObservableObject {
     @Published private(set) var isDownloading = false
     @Published private(set) var isBuffering = false
     @Published private(set) var audioLevel: Double = 0
+    @Published private(set) var audioSpectrum: [Double] = Array(repeating: 0, count: 8)
 
     private let player = AVPlayer()
     private var audioTap: MTAudioProcessingTap?
@@ -157,6 +158,7 @@ final class AudioPlayerService: ObservableObject {
         currentTime = 0
         duration = 0
         audioLevel = 0
+        audioSpectrum = Array(repeating: 0, count: 8)
         isPlaying = false
         isBuffering = false
         errorMessage = nil
@@ -236,6 +238,7 @@ final class AudioPlayerService: ObservableObject {
         errorMessage = nil
         player.pause()
         audioLevel = 0
+        audioSpectrum = Array(repeating: 0, count: 8)
         audioTap = nil
         audioMix = nil
         player.replaceCurrentItem(with: AVPlayerItem(url: track.streamURL))
@@ -322,20 +325,28 @@ final class AudioPlayerService: ObservableObject {
                         let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
                         var sumSquares = 0.0
                         var sampleCount = 0
+                        var spectrumSamples: [Float] = []
                         for buffer in buffers {
                             guard let data = buffer.mData,
                                   buffer.mDataByteSize >= UInt32(MemoryLayout<Float>.size) else { continue }
                             let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
                             let samples = data.bindMemory(to: Float.self, capacity: count)
                             for index in 0..<count {
-                                let sample = Double(samples[index])
+                                let value = samples[index]
+                                let sample = Double(value)
                                 sumSquares += sample * sample
+                                if index.isMultiple(of: 4), spectrumSamples.count < 2048 {
+                                    spectrumSamples.append(value)
+                                }
                             }
                             sampleCount += count
                         }
                         guard sampleCount > 0 else { return }
                         let rms = min(sqrt(sumSquares / Double(sampleCount)) * 3.2, 1)
-                        Task { @MainActor in owner.updateAudioLevel(rms) }
+                        Task { @MainActor in
+                            owner.updateAudioLevel(rms)
+                            owner.updateAudioSpectrum(spectrumSamples)
+                        }
                     }
                 )
                 var unmanagedTap: Unmanaged<MTAudioProcessingTap>?
@@ -457,5 +468,29 @@ final class AudioPlayerService: ObservableObject {
 
     fileprivate func updateAudioLevel(_ level: Double) {
         audioLevel = audioLevel * 0.58 + level * 0.42
+    }
+
+    fileprivate func updateAudioSpectrum(_ samples: [Float]) {
+        guard samples.count > 16 else { return }
+        let frequencies = [60.0, 120.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 5_000.0]
+        let sampleRate = 11_025.0
+        let count = Double(samples.count)
+        let measured = frequencies.map { frequency -> Double in
+            let omega = 2.0 * Double.pi * frequency / sampleRate
+            let coefficient = 2.0 * cos(omega)
+            var previous = 0.0
+            var previousPrevious = 0.0
+            for sample in samples {
+                let current = Double(sample) + coefficient * previous - previousPrevious
+                previousPrevious = previous
+                previous = current
+            }
+            let power = max(previous * previous + previousPrevious * previousPrevious
+                - coefficient * previous * previousPrevious, 0)
+            return min(sqrt(power) / count * 9.0, 1.0)
+        }
+        audioSpectrum = zip(audioSpectrum, measured).map { old, new in
+            old * 0.35 + new * 0.65
+        }
     }
 }

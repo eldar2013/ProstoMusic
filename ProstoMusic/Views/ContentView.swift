@@ -23,6 +23,7 @@ struct ContentView: View {
     @State private var downloadedLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "downloadedTracks") ?? Data())) ?? []
     @State private var activeDownloads: [String: Track] = [:]
     @State private var downloadProgress: [String: Double] = [:]
+    @State private var downloadTasks: [String: Task<Void, Never>] = [:]
     private let catalog = FreeMusicCatalog()
     private let accent = Color(red: 1, green: 0.65, blue: 0.25)
 
@@ -385,16 +386,29 @@ struct ContentView: View {
                             HStack(spacing: 12) {
                                 TrackArtwork(track: track).frame(width: 54, height: 54)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
-                                VStack(alignment: .leading, spacing: 7) {
+                                VStack(alignment: .leading, spacing: 8) {
                                     Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
-                                    HStack(spacing: 8) {
-                                        ProgressView(value: progress).tint(accent)
-                                        Text("\(Int(progress * 100))%").font(.caption.monospacedDigit())
-                                            .foregroundStyle(.white.opacity(0.7)).frame(width: 38, alignment: .trailing)
+                                    HStack {
+                                        Text("Загрузка").font(.caption).foregroundStyle(.white.opacity(0.55))
+                                        Spacer()
+                                        Text("\(Int(progress * 100))%")
+                                            .font(.system(.caption, design: .rounded).weight(.bold).monospacedDigit())
+                                            .foregroundStyle(.white)
                                     }
-                                    Text("Скачивание…").font(.caption2).foregroundStyle(.white.opacity(0.5))
+                                    ProgressView(value: progress).tint(accent)
+                                    Button(role: .destructive) {
+                                        cancelDownload(track)
+                                    } label: {
+                                        Text("Отменить")
+                                            .font(.caption.weight(.semibold))
+                                            .frame(maxWidth: .infinity)
+                                            .padding(.vertical, 8)
+                                            .background(.red.opacity(0.13), in: Capsule())
+                                            .overlay(Capsule().stroke(.red.opacity(0.3), lineWidth: 0.8))
+                                    }
+                                    .buttonStyle(.plain)
                                 }
-                            }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+                            }.padding(12).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
                         }
                         ForEach(downloadedLibrary) { track in
                             HStack(spacing: 12) {
@@ -545,28 +559,35 @@ struct ContentView: View {
               activeDownloads[track.id] == nil else { return }
         activeDownloads[track.id] = track
         downloadProgress[track.id] = 0
-        Task {
+        downloadTasks[track.id] = Task {
             defer {
                 activeDownloads.removeValue(forKey: track.id)
                 downloadProgress.removeValue(forKey: track.id)
+                downloadTasks.removeValue(forKey: track.id)
             }
             do {
-                // Resolve a fresh, directly downloadable URL for this source.
-                // HLS playlists remain available for streaming but are not offline files.
                 let freshTrack = try await catalog.downloadableTrack(track)
+                try Task.checkCancellation()
                 _ = try await OfflineAudioCache.shared.localOrDownload(freshTrack) { value in
                     Task { @MainActor in downloadProgress[track.id] = value }
                 }
+                try Task.checkCancellation()
                 if !downloadedLibrary.contains(where: { $0.id == track.id }) {
                     downloadedLibrary.append(freshTrack)
                     if let data = try? JSONEncoder().encode(downloadedLibrary) {
                         UserDefaults.standard.set(data, forKey: "downloadedTracks")
                     }
                 }
+            } catch is CancellationError {
+                // The user cancelled this download.
             } catch {
                 downloadError = "Не удалось скачать «\(track.title)»: \(error.localizedDescription)"
             }
         }
+    }
+
+    private func cancelDownload(_ track: Track) {
+        downloadTasks[track.id]?.cancel()
     }
 
     private func playDownloadedTrack(_ track: Track) {

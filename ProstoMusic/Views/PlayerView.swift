@@ -29,7 +29,7 @@ struct PlayerView: View {
 
                 ZStack {
                     if showsEqualizer {
-                        CircularEqualizer(isAnimating: isPlaying, audioLevel: audioPlayer.audioLevel)
+                        CircularEqualizer(isAnimating: isPlaying, audioLevel: audioPlayer.audioLevel, spectrum: audioPlayer.audioSpectrum)
                             .padding(geo.size.width * 0.13)
                             .transition(.scale.combined(with: .opacity))
                     } else {
@@ -282,13 +282,14 @@ struct PlayerView: View {
 private struct CircularEqualizer: View {
     let isAnimating: Bool
     let audioLevel: Double
+    let spectrum: [Double]
 
     var body: some View {
         GeometryReader { proxy in
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
                 let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.4 : 0.0
                 Canvas { context, size in
-                    drawRings(in: &context, size: size, phase: phase, level: audioLevel)
+                    drawRings(in: &context, size: size, phase: phase, level: audioLevel, spectrum: spectrum)
                 }
             }
         }
@@ -296,7 +297,7 @@ private struct CircularEqualizer: View {
         .accessibilityLabel("Круговой эквалайзер, реагирующий на уровень аудиосигнала")
     }
 
-    private func drawRings(in context: inout GraphicsContext, size: CGSize, phase: Double, level: Double) {
+    private func drawRings(in context: inout GraphicsContext, size: CGSize, phase: Double, level: Double, spectrum: [Double]) {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         let baseRadius = min(size.width, size.height) * 0.31
         let colors: [Color] = [.cyan, .purple, .pink, .orange]
@@ -313,10 +314,11 @@ private struct CircularEqualizer: View {
                 let wave = sin(angle * frequency + phase * direction)
                 let detail = cos(angle * 11.0 - phase * 0.7)
                 let signal = min(max(level, 0), 1)
-                let idlePulse = 2.5 + 2.5 * (0.5 + 0.5 * sin(phase * 1.7 + Double(ring)))
+                let band = spectrum.isEmpty ? signal : spectrum[(index * spectrum.count / pointCount) % spectrum.count]
+                let idlePulse = 1.0 + 1.5 * (0.5 + 0.5 * sin(phase * 1.7 + Double(ring)))
                 let amplitude = isAnimating
-                    ? idlePulse + (0.08 + signal) * (13.0 + 8.0 * wave + 4.0 * detail)
-                    : 2.0
+                    ? idlePulse + band * (ring == 0 ? 34.0 : 24.0) + signal * (3.0 + 2.0 * wave + detail)
+                    : 1.0
                 let radius = baseRadius + CGFloat(ring) * 10.0 + CGFloat(amplitude)
                 let point = CGPoint(
                     x: center.x + CGFloat(cos(angle)) * radius,
