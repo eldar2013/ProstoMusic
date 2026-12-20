@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ContentView: View {
+    @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @State private var tracks: [Track] = []
     @State private var searchResults: [Track] = []
     @State private var selectedTrack: Track?
@@ -44,23 +45,29 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            Color(red: 0.105, green: 0.105, blue: 0.12).ignoresSafeArea()
-            Group {
-                switch selectedTab {
-                case 1: searchView
-                case 2: profileView
-                case 3: settingsView
-                default: homeView
+            Color(uiColor: .systemBackground).ignoresSafeArea()
+            if hasCompletedOnboarding {
+                Group {
+                    switch selectedTab {
+                    case 1: searchView
+                    case 2: profileView
+                    case 3: settingsView
+                    default: homeView
+                    }
+                }
+            } else {
+                OnboardingFlowView {
+                    hasCompletedOnboarding = true
                 }
             }
         }
-        .preferredColorScheme(.dark)
         .onAppear {
             audioPlayer.setStreamURLRefresher { track in
                 await catalog.refreshedTrack(track)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            if hasCompletedOnboarding {
             VStack(alignment: .trailing, spacing: 8) {
                 if let currentTrack = audioPlayer.currentTrack {
                     Button {
@@ -83,6 +90,7 @@ struct ContentView: View {
                 }
                 GlassTabBar(selection: $selectedTab, items: tabs).padding(.horizontal, 26)
             }.padding(.bottom, 8)
+            }
         }
         .fileExporter(isPresented: $isExportingFavorites, document: PMPlaylistDocument(tracks: favoriteLibrary), contentType: .pmpls, defaultFilename: "ProstoMusic-Favorites", onCompletion: handlePlaylistExport)
         .fileImporter(isPresented: $isImportingFavorites, allowedContentTypes: [.data], allowsMultipleSelection: false, onCompletion: importFavorites)
