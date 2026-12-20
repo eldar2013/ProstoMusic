@@ -127,7 +127,7 @@ struct OnboardingFlowView: View {
                 .font(.system(size: 16, weight: .medium)).foregroundStyle(muted)
                 .multilineTextAlignment(.center).padding(.top, 10)
             VStack(spacing: 7) {
-                Text("Покупки через App Store пока недоступны. Подписка станет доступна после подключения платёжной системы.")
+                Text("Покупка временно недоступна.")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(muted)
                     .multilineTextAlignment(.center)
@@ -154,7 +154,7 @@ struct OnboardingFlowView: View {
                     .disabled(true)
             }
             Spacer()
-            Text("Покупки и восстановление подписки станут доступны после подключения App Store.")
+            Text("")
                 .font(.system(size: 11)).foregroundStyle(muted.opacity(0.8))
                 .multilineTextAlignment(.center).padding(.bottom, 28)
         }
