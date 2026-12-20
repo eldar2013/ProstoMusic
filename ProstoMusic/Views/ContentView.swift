@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ContentView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
+    @AppStorage("liquidGlassEnabled") private var liquidGlassEnabled = true
+    @State private var selectedProfileLibrary = 0
     @State private var tracks: [Track] = []
     @State private var searchResults: [Track] = []
     @State private var selectedTrack: Track?
@@ -89,7 +91,7 @@ struct ContentView: View {
                             .overlay(Capsule().stroke(.primary.opacity(0.22), lineWidth: 0.8))
                     }.buttonStyle(.plain).padding(.trailing, 26)
                 }
-                GlassTabBar(selection: $selectedTab, items: tabs).padding(.horizontal, 26)
+                GlassTabBar(selection: $selectedTab, items: tabs, useGlass: liquidGlassEnabled).padding(.horizontal, 26)
             }.padding(.bottom, 8)
             }
         }
@@ -291,61 +293,94 @@ struct ContentView: View {
                 Spacer()
                 Text("Хранятся на этом устройстве").font(.caption).foregroundStyle(.primary.opacity(0.45))
             }.padding(14).background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 15))
-            HStack {
-                Text("Избранные песни").font(.title3.bold()).foregroundStyle(.primary)
-                Spacer()
-                if isSelectingFavorites {
-                    Button("Выбрать все") {
-                        selectedFavoriteIDs = Set(favoriteTracks.map(\.id))
-                    }
-                    .font(.caption.weight(.semibold)).foregroundStyle(accent)
-                    Button("Готово") {
-                        isSelectingFavorites = false
-                        selectedFavoriteIDs.removeAll()
-                    }
-                    .font(.caption.weight(.semibold)).foregroundStyle(.primary)
-                }
+            HStack(spacing: 12) {
+                profileLibraryButton(title: "Избранные песни", icon: "heart.fill", index: 0)
+                profileLibraryButton(title: "Скачанные песни", icon: "arrow.down.circle.fill", index: 1)
             }
-            if isSelectingFavorites {
+            if selectedProfileLibrary == 0 {
                 HStack {
-                    Text("Выбрано: \(selectedFavoriteIDs.count)")
-                        .font(.caption).foregroundStyle(.primary.opacity(0.65))
+                    Text("Избранные песни").font(.title3.bold()).foregroundStyle(.primary)
                     Spacer()
-                    Button(role: .destructive) {
-                        deleteSelectedFavorites()
-                    } label: {
-                        Label("Удалить", systemImage: "trash")
-                            .font(.caption.weight(.semibold))
+                    if isSelectingFavorites {
+                        Button("Выбрать все") {
+                            selectedFavoriteIDs = Set(favoriteTracks.map(\\.id))
+                        }
+                        .font(.caption.weight(.semibold)).foregroundStyle(accent)
+                        Button("Готово") {
+                            isSelectingFavorites = false
+                            selectedFavoriteIDs.removeAll()
+                        }
+                        .font(.caption.weight(.semibold)).foregroundStyle(.primary)
                     }
-                    .disabled(selectedFavoriteIDs.isEmpty)
                 }
-            }
-            if favoriteTracks.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "heart").font(.system(size: 34)).foregroundStyle(.primary.opacity(0.4))
-                    Text("Пока ничего нет").font(.headline).foregroundStyle(.primary)
-                    Text("Добавляй песни кнопкой с сердцем в результатах поиска.").font(.footnote).foregroundStyle(.primary.opacity(0.55)).multilineTextAlignment(.center)
-                }.frame(maxWidth: .infinity).padding(.top, 35)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(favoriteTracks) { track in
-                            if isSelectingFavorites {
-                                HStack(spacing: 10) {
-                                    Button {
-                                        toggleFavoriteSelection(track)
-                                    } label: {
-                                        Image(systemName: selectedFavoriteIDs.contains(track.id) ? "checkmark.circle.fill" : "circle")
-                                            .font(.system(size: 23, weight: .semibold))
-                                            .foregroundStyle(selectedFavoriteIDs.contains(track.id) ? accent : .primary.opacity(0.5))
-                                            .frame(width: 34, height: 44)
+                if isSelectingFavorites {
+                    HStack {
+                        Text("Выбрано: \\(selectedFavoriteIDs.count)")
+                            .font(.caption).foregroundStyle(.primary.opacity(0.65))
+                        Spacer()
+                        Button(role: .destructive) {
+                            deleteSelectedFavorites()
+                        } label: {
+                            Label("Удалить", systemImage: "trash").font(.caption.weight(.semibold))
+                        }
+                        .disabled(selectedFavoriteIDs.isEmpty)
+                    }
+                }
+                if favoriteTracks.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "heart").font(.system(size: 34)).foregroundStyle(.primary.opacity(0.4))
+                        Text("Пока ничего нет").font(.headline).foregroundStyle(.primary)
+                        Text("Добавляй песни кнопкой с сердцем в результатах поиска.")
+                            .font(.footnote).foregroundStyle(.primary.opacity(0.55)).multilineTextAlignment(.center)
+                    }.frame(maxWidth: .infinity).padding(.top, 35)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            ForEach(favoriteTracks) { track in
+                                if isSelectingFavorites {
+                                    HStack(spacing: 10) {
+                                        Button { toggleFavoriteSelection(track) } label: {
+                                            Image(systemName: selectedFavoriteIDs.contains(track.id) ? "checkmark.circle.fill" : "circle")
+                                                .font(.system(size: 23, weight: .semibold))
+                                                .foregroundStyle(selectedFavoriteIDs.contains(track.id) ? accent : .primary.opacity(0.5))
+                                                .frame(width: 34, height: 44)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityLabel(selectedFavoriteIDs.contains(track.id) ? "Снять выбор" : "Выбрать песню")
+                                        trackRow(track, queue: favoriteTracks)
                                     }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(selectedFavoriteIDs.contains(track.id) ? "Снять выбор" : "Выбрать песню")
+                                } else {
                                     trackRow(track, queue: favoriteTracks)
                                 }
-                            } else {
-                                trackRow(track, queue: favoriteTracks)
+                            }
+                        }
+                    }
+                }
+            } else {
+                if downloadedLibrary.isEmpty {
+                    VStack(spacing: 10) {
+                        Image(systemName: "arrow.down.circle").font(.system(size: 34)).foregroundStyle(.primary.opacity(0.4))
+                        Text("Пока нет скачанных песен").font(.headline).foregroundStyle(.primary)
+                        Text("Скачанные песни появятся здесь и будут доступны без интернета.")
+                            .font(.footnote).foregroundStyle(.primary.opacity(0.55)).multilineTextAlignment(.center)
+                    }.frame(maxWidth: .infinity).padding(.top, 35)
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 10) {
+                            ForEach(downloadedLibrary) { track in
+                                HStack(spacing: 10) {
+                                    TrackArtwork(track: track).frame(width: 54, height: 54)
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    Button { playDownloadedTrack(track) } label: {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                                            Text(track.artist).font(.caption).foregroundStyle(.primary.opacity(0.55)).lineLimit(1)
+                                        }.frame(maxWidth: .infinity, alignment: .leading)
+                                    }.buttonStyle(.plain)
+                                    Button { removeDownload(track) } label: {
+                                        Image(systemName: "trash").foregroundStyle(.red.opacity(0.85)).frame(width: 40, height: 44)
+                                    }.buttonStyle(.plain).accessibilityLabel("Удалить скачанную песню")
+                                }.padding(10).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
                             }
                         }
                     }
@@ -361,12 +396,48 @@ struct ContentView: View {
         }
     }
 
+    private func profileLibraryButton(title: String, icon: String, index: Int) -> some View {
+        let selected = selectedProfileLibrary == index
+        return Button {
+            selectedProfileLibrary = index
+            if index == 1 { isSelectingFavorites = false; selectedFavoriteIDs.removeAll() }
+        } label: {
+            VStack(spacing: 9) {
+                Image(systemName: icon).font(.system(size: 22, weight: .semibold))
+                Text(title).font(.system(size: 13, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2)
+            }
+            .foregroundStyle(selected ? accent : Color.primary)
+            .frame(maxWidth: .infinity, minHeight: 82)
+            .background {
+                if liquidGlassEnabled {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.ultraThinMaterial)
+                } else {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.primary.opacity(selected ? 0.11 : 0.055))
+                }
+            }
+            .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.primary.opacity(selected ? 0.28 : 0.14), lineWidth: selected ? 1.2 : 0.8))
+        }
+        .buttonStyle(.plain)
+    }
+
     private var settingsView: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Image(systemName: "gearshape.fill").font(.system(size: 32)).foregroundStyle(accent)
                 Text("Настройки").font(.largeTitle.bold()).foregroundStyle(.primary)
             }
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Оформление").font(.title3.bold()).foregroundStyle(.primary)
+                    Text("Включает или отключает эффекты Liquid Glass в приложении.")
+                        .font(.footnote).foregroundStyle(.primary.opacity(0.55))
+                }
+                Spacer()
+                Toggle("Liquid Glass", isOn: $liquidGlassEnabled).labelsHidden().tint(accent)
+            }
+            .padding(14)
+            .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.055)), in: RoundedRectangle(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.14), lineWidth: 0.8))
             Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.primary)
             if let downloadError { Text(downloadError).font(.footnote).foregroundStyle(.orange) }
             Text("Песни хранятся на устройстве и доступны без интернета.")
