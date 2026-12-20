@@ -38,13 +38,13 @@ struct GlassTabBar: View {
         let index = min(items.count - 1, max(0, Int((x - inset) / cell)))
         return ZStack {
             base
-            Capsule().fill(Color.black.opacity(0.32))
+            Capsule().fill(Color.primary.opacity(0.32))
                 .frame(width: cell, height: height - 2 * inset)
                 .position(x: resting, y: height / 2)
                 .opacity(down ? 0 : 1)
                 .animation(reduceMotion ? nil : .spring(duration: 0.27), value: selection)
             if down {
-                Capsule().fill(opaque ? Color(white: 0.31) : Color.white.opacity(0.16))
+                Capsule().fill(opaque ? Color(white: 0.31) : Color.primary.opacity(0.16))
                     .frame(width: lensW, height: lensH)
                     .shadow(color: .black.opacity(0.28), radius: 4, y: 2)
                     .position(x: x, y: height / 2)
@@ -58,7 +58,7 @@ struct GlassTabBar: View {
                         Text(item.title).font(.system(size: 11, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.72)
                     }
-                    .foregroundStyle(item.id == (down ? items[index].id : selection) && !bend ? accent : Color.white)
+                    .foregroundStyle(item.id == (down ? items[index].id : selection) && !bend ? accent : Color.primary)
                     .frame(width: cell, height: height)
                 }
             }
