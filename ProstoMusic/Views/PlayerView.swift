@@ -30,8 +30,7 @@ struct PlayerView: View {
                 ZStack {
                     if showsEqualizer {
                         CircularEqualizer(isAnimating: isPlaying, audioLevel: audioPlayer.audioLevel, spectrum: audioPlayer.audioSpectrum)
-                            .padding(geo.size.width * 0.13)
-                            .transition(.scale.combined(with: .opacity))
+                            .transition(.opacity)
                     } else {
                         TrackArtwork(track: displayedTrack, isAnimating: isPlaying)
                             .aspectRatio(1, contentMode: .fit)
@@ -42,7 +41,7 @@ struct PlayerView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: min(geo.size.width - 44, geo.size.height * 0.43))
+                .frame(height: min(geo.size.height * 0.46, geo.size.width * 1.12))
 
                 Spacer(minLength: 20)
 
@@ -285,61 +284,62 @@ private struct CircularEqualizer: View {
     let spectrum: [Double]
 
     var body: some View {
-        GeometryReader { proxy in
+        GeometryReader { _ in
             TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
-                let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.4 : 0.0
+                let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.2 : 0
                 Canvas { context, size in
-                    drawRings(in: &context, size: size, phase: phase, level: audioLevel, spectrum: spectrum)
+                    drawVisualizer(in: &context, size: size, phase: phase, spectrum: spectrum)
                 }
             }
         }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityLabel("Круговой эквалайзер, реагирующий на уровень аудиосигнала")
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityLabel("Круговой спектральный эквалайзер, реагирующий на музыку")
     }
 
-    private func drawRings(in context: inout GraphicsContext, size: CGSize, phase: Double, level: Double, spectrum: [Double]) {
+    private func drawVisualizer(in context: inout GraphicsContext, size: CGSize, phase: Double, spectrum: [Double]) {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
-        let baseRadius = min(size.width, size.height) * 0.31
-        let colors: [Color] = [.cyan, .purple, .pink, .orange]
+        let radius = min(size.width, size.height) * 0.43
+        let innerRadius = radius * 0.66
+        let count = 144
+        let lineWidth = max(1.35, min(2.6, radius * 0.012))
+        let colors: [Color] = [
+            Color(red: 0.98, green: 0.35, blue: 0.72),
+            Color(red: 0.77, green: 0.32, blue: 0.98),
+            Color(red: 0.48, green: 0.38, blue: 1.0)
+        ]
+        let disc = CGRect(x: center.x - innerRadius + 2, y: center.y - innerRadius + 2,
+                          width: (innerRadius - 2) * 2, height: (innerRadius - 2) * 2)
+        context.fill(Path(ellipseIn: disc), with: .radialGradient(
+            Gradient(colors: [Color(red: 0.19, green: 0.09, blue: 0.31).opacity(0.82),
+                              Color(red: 0.10, green: 0.07, blue: 0.17).opacity(0.55)]),
+            center: center, startRadius: 0, endRadius: innerRadius
+        ))
 
-        for ring in 0..<4 {
-            var path = Path()
-            let pointCount = 180
-            let ringColor = colors[ring].opacity(0.85 - Double(ring) * 0.12)
-
-            for index in 0...pointCount {
-                let angle = Double(index) / Double(pointCount) * Double.pi * 2
-                let frequency = Double(5 + ring)
-                let direction = ring.isMultiple(of: 2) ? 1.0 : -0.8
-                let wave = sin(angle * frequency + phase * direction)
-                let detail = cos(angle * 11.0 - phase * 0.7)
-                let signal = min(max(level, 0), 1)
-                let band = spectrum.isEmpty ? signal : spectrum[(index * spectrum.count / pointCount) % spectrum.count]
-                let idlePulse = 1.0 + 1.5 * (0.5 + 0.5 * sin(phase * 1.7 + Double(ring)))
-                let bassBoost = spectrum.count >= 3 ? max(spectrum[0], spectrum[1], spectrum[2]) : band
-                let responsiveBand = band * 0.72 + bassBoost * 0.28
-                let amplitude = isAnimating
-                    ? idlePulse + responsiveBand * (ring == 0 ? 76.0 : 58.0) + signal * (5.0 + 3.0 * wave + detail)
-                    : 1.0
-                let radius = baseRadius + CGFloat(ring) * 10.0 + CGFloat(amplitude)
-                let point = CGPoint(
-                    x: center.x + CGFloat(cos(angle)) * radius,
-                    y: center.y + CGFloat(sin(angle)) * radius
-                )
-
-                if index == 0 {
-                    path.move(to: point)
-                } else {
-                    path.addLine(to: point)
-                }
-            }
-
-            path.closeSubpath()
-            context.stroke(path, with: .color(ringColor), lineWidth: ring == 0 ? 2.8 : 1.8)
+        let bands = spectrum.isEmpty ? Array(repeating: 0.0, count: 8) : spectrum
+        for index in 0..<count {
+            let angle = Double(index) / Double(count) * .pi * 2 - .pi / 2
+            let position = Double(index) / Double(count) * Double(bands.count)
+            let bandIndex = Int(position) % bands.count
+            let nextIndex = (bandIndex + 1) % bands.count
+            let fraction = position - floor(position)
+            let band = bands[bandIndex] * (1 - fraction) + bands[nextIndex] * fraction
+            let previous = bands[(bandIndex + bands.count - 1) % bands.count]
+            let bass = max(bands[0], bands[min(1, bands.count - 1)])
+            let amplitude = band * 0.78 + previous * 0.12 + bass * 0.10
+            let idle = isAnimating ? 0.025 + 0.018 * (0.5 + 0.5 * sin(phase * 1.4 + Double(index) * 0.11)) : 0
+            let length = 5 + idle * radius + (isAnimating ? amplitude * radius * 0.58 : 0)
+            let outerRadius = min(innerRadius + length, radius)
+            var bar = Path()
+            bar.move(to: CGPoint(x: center.x + cos(angle) * innerRadius,
+                                 y: center.y + sin(angle) * innerRadius))
+            bar.addLine(to: CGPoint(x: center.x + cos(angle) * outerRadius,
+                                    y: center.y + sin(angle) * outerRadius))
+            let colorIndex = min(Int(Double(index) / Double(count) * Double(colors.count)), colors.count - 1)
+            context.stroke(bar, with: .color(colors[colorIndex].opacity(0.82)),
+                           style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
         }
-
-        let centerDot = CGRect(x: center.x - 5, y: center.y - 5, width: 10, height: 10)
-        context.fill(Path(ellipseIn: centerDot), with: .color(.white))
+        context.stroke(Path(ellipseIn: disc.insetBy(dx: -1, dy: -1)),
+                       with: .color(colors[1].opacity(0.22)), lineWidth: 1)
     }
 }
 
