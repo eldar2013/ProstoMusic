@@ -64,9 +64,12 @@ struct OnboardingFlowView: View {
             withAnimation(.easeOut(duration: 0.72).delay(1.05)) { welcomeTextVisible = true }
             withAnimation(.easeIn(duration: 0.35).delay(2.0)) { nextVisible = true }
         }
-        .fullScreenCover(isPresented: $showingFakePurchase) {
-            fakePurchaseSheet
-                .presentationBackground(.clear)
+        .overlay {
+            if showingFakePurchase {
+                fakePurchaseOverlay
+                    .transition(.opacity)
+                    .zIndex(10)
+            }
         }
     }
 
@@ -157,139 +160,154 @@ struct OnboardingFlowView: View {
         .buttonStyle(.plain)
     }
 
-    private var fakePurchaseSheet: some View {
-        ZStack {
-            Color.black.opacity(colorScheme == .dark ? 0.58 : 0.34)
-                .ignoresSafeArea()
+    private var fakePurchaseOverlay: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                Color.black.opacity(0.66)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { }
 
-            VStack(spacing: 0) {
-                HStack {
-                    Button {
-                        showingFakePurchase = false
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 21, weight: .medium))
-                            .foregroundStyle(foreground)
-                            .frame(width: 54, height: 54)
-                            .background(purchaseCardBackground, in: Circle())
-                            .overlay(Circle().stroke(foreground.opacity(0.08), lineWidth: 1))
+                VStack(spacing: 0) {
+                    HStack {
+                        Button {
+                            showingFakePurchase = false
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 23, weight: .medium))
+                                .foregroundStyle(.white)
+                                .frame(width: 56, height: 56)
+                                .background(Color(red: 0.25, green: 0.25, blue: 0.27), in: Circle())
+                                .overlay(Circle().stroke(.white.opacity(0.16), lineWidth: 1))
+                        }
+                        .buttonStyle(.plain)
+
+                        Spacer()
+                        Text("App Store")
+                            .font(.system(size: 25, weight: .semibold))
+                            .foregroundStyle(.white)
+                        Spacer()
+                        Color.clear.frame(width: 56, height: 56)
                     }
-                    .buttonStyle(.plain)
+                    .padding(.horizontal, 30)
+                    .padding(.top, 24)
 
-                    Spacer(minLength: 8)
-                    HStack(spacing: 9) {
-                        Image(systemName: "apple.logo")
-                            .font(.system(size: 28, weight: .medium))
-                        Text("Встроенная покупка")
-                            .font(.system(size: 23, weight: .bold))
-                            .lineLimit(1).minimumScaleFactor(0.75)
+                    ScrollView(showsIndicators: false) {
+                        VStack(spacing: 0) {
+                            Image(uiImage: appLogo)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 132, height: 132)
+                                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                                .padding(.top, 28)
+
+                            Text("Платная бесплатная музыка")
+                                .font(.system(size: 27, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .padding(.top, 24)
+
+                            HStack(spacing: 8) {
+                                Text("ProstoMusic")
+                                    .font(.system(size: 23, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.78))
+                                Text("6+")
+                                    .font(.system(size: 16, weight: .medium))
+                                    .foregroundStyle(Color.white.opacity(0.72))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 2)
+                                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(.white.opacity(0.55), lineWidth: 1))
+                            }
+                            .padding(.top, 8)
+
+                            Text("Встроенные покупки")
+                                .font(.system(size: 20))
+                                .foregroundStyle(Color.white.opacity(0.58))
+                                .padding(.top, 8)
+
+                            VStack(alignment: .leading, spacing: 0) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(selectedPrice)
+                                        .font(.system(size: 32, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                    Text("Единовременный платеж")
+                                        .font(.system(size: 21))
+                                        .foregroundStyle(Color.white.opacity(0.58))
+                                }
+                                .padding(.horizontal, 24)
+                                .padding(.top, 22)
+                                .padding(.bottom, 20)
+
+                                Divider().overlay(.white.opacity(0.10)).padding(.horizontal, 24)
+
+                                HStack(spacing: 12) {
+                                    Text("Вы приобретаете лицензию. См. сведения о лицензии.")
+                                        .font(.system(size: 17))
+                                        .foregroundStyle(.white)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    Image(systemName: "chevron.right")
+                                        .font(.system(size: 18, weight: .semibold))
+                                        .foregroundStyle(.white.opacity(0.38))
+                                }
+                                .padding(.horizontal, 24)
+                                .padding(.vertical, 20)
+
+                                Divider().overlay(.white.opacity(0.10)).padding(.horizontal, 24)
+
+                                Text("Аккаунт: eldarnahusev1@gmail.com")
+                                    .font(.system(size: 18))
+                                    .foregroundStyle(Color.white.opacity(0.58))
+                                    .padding(.horizontal, 24)
+                                    .padding(.vertical, 20)
+                            }
+                            .background(Color(red: 0.19, green: 0.19, blue: 0.20), in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+                            .padding(.top, 28)
+                            .padding(.horizontal, 28)
+                        }
+                        .padding(.bottom, 20)
                     }
-                    .foregroundStyle(foreground)
-                    Spacer(minLength: 8)
 
-                    Color.clear.frame(width: 1, height: 1)
-                }
-                .padding(.top, 12)
-
-                Spacer(minLength: 18)
-
-                Image(uiImage: appLogo)
-                    .resizable().scaledToFit()
-                    .frame(width: 154, height: 154)
-                    .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
-                    .shadow(color: .black.opacity(0.13), radius: 16, y: 7)
-
-                Text("Платная бесплатная музыка")
-                    .font(.system(size: 27, weight: .bold))
-                    .foregroundStyle(foreground)
-                    .multilineTextAlignment(.center)
-                    .padding(.top, 28)
-
-                HStack(spacing: 8) {
-                    Text("ProstoMusic")
-                        .font(.system(size: 24, weight: .medium))
-                        .foregroundStyle(foreground.opacity(0.82))
-                    Text("6+")
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(muted)
-                        .padding(.horizontal, 7).padding(.vertical, 2)
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(muted.opacity(0.65), lineWidth: 1))
-                }
-                .padding(.top, 12)
-
-                Text("Встроенная покупка")
-                    .font(.system(size: 20, weight: .regular))
-                    .foregroundStyle(muted)
-                    .padding(.top, 12)
-
-                Spacer(minLength: 22)
-
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(selectedPrice)
-                            .font(.system(size: 34, weight: .bold))
-                            .foregroundStyle(foreground)
-                        Text("Единовременный платёж")
-                            .font(.system(size: 22, weight: .regular))
-                            .foregroundStyle(muted)
-                    }
-                    .padding(.horizontal, 28).padding(.top, 26).padding(.bottom, 22)
-
-                    Divider().overlay(muted.opacity(0.18))
-                        .padding(.horizontal, 28)
-
-                    HStack(spacing: 14) {
-                        Text("Вы приобретаете лицензию. См. сведения о лицензии.")
-                            .font(.system(size: 18, weight: .regular))
-                            .foregroundStyle(foreground)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 20, weight: .medium))
-                            .foregroundStyle(muted.opacity(0.55))
-                    }
-                    .padding(.horizontal, 28).padding(.vertical, 24)
-
-                    Divider().overlay(muted.opacity(0.18))
-                        .padding(.horizontal, 28)
-
-                    Text("Аккаунт: eldarnahusev1@gmail.com")
-                        .font(.system(size: 20, weight: .regular))
-                        .foregroundStyle(muted)
-                        .padding(.horizontal, 28).padding(.vertical, 22)
-                }
-                .background(purchaseCardBackground, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous)
-                    .stroke(foreground.opacity(0.06), lineWidth: 1))
-
-                Spacer(minLength: 28)
-
-                HStack(spacing: 14) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 42, weight: .regular))
-                        .foregroundStyle(Color.blue)
-                    VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "button.programmable")
+                            .font(.system(size: 39, weight: .regular))
+                            .foregroundStyle(Color(red: 0.20, green: 0.58, blue: 1.0))
                         Text("Подтвердите боковой кнопкой")
-                            .font(.system(size: 19, weight: .semibold))
-                            .foregroundStyle(foreground)
-                        Text("Демонстрационный экран. Деньги не списываются.")
-                            .font(.system(size: 13, weight: .regular))
-                            .foregroundStyle(muted)
+                            .font(.system(size: 19, weight: .medium))
+                            .foregroundStyle(.white)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
+                    .padding(.horizontal, 28)
+                    .padding(.top, 18)
+                    .padding(.bottom, max(proxy.safeAreaInsets.bottom, 24) + 12)
                 }
-                .padding(.horizontal, 22)
-                .padding(.bottom, 18)
+                .frame(maxWidth: .infinity)
+                .frame(height: proxy.size.height * 0.72)
+                .background(Color(red: 0.105, green: 0.105, blue: 0.11))
+                .clipShape(UnevenRoundedRectangle(
+                    topLeadingRadius: 38,
+                    bottomLeadingRadius: 0,
+                    bottomTrailingRadius: 0,
+                    topTrailingRadius: 38,
+                    style: .continuous
+                ))
+                .overlay(alignment: .top) {
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: 38,
+                        bottomLeadingRadius: 0,
+                        bottomTrailingRadius: 0,
+                        topTrailingRadius: 38,
+                        style: .continuous
+                    )
+                    .stroke(.white.opacity(0.07), lineWidth: 1)
+                }
+                .padding(.horizontal, 3)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 12)
-            .padding(.bottom, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(purchaseBackground, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 34, style: .continuous)
-                .stroke(foreground.opacity(0.08), lineWidth: 1))
-            .padding(3)
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        .preferredColorScheme(colorScheme)
+        .ignoresSafeArea()
+        .preferredColorScheme(.dark)
     }
 
     private var jokeDialog: some View {
