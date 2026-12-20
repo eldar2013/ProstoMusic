@@ -3,6 +3,7 @@ import Combine
 import Foundation
 import MediaToolbox
 import MediaPlayer
+import UIKit
 
 private final class AudioTapCookie {
     weak var owner: AudioPlayerService?
@@ -35,6 +36,9 @@ final class AudioPlayerService: ObservableObject {
     private var streamURLRefresher: ((Track) async -> Track?)?
     private var retriedTrackIDs = Set<String>()
     private var lastNowPlayingSecond = -1
+    private let artworkCache = NSCache<NSURL, UIImage>()
+    private var activeArtworkURL: URL?
+    private var artworkTask: Task<Void, Never>?
 
     func setStreamURLRefresher(_ refresher: @escaping (Track) async -> Track?) {
         streamURLRefresher = refresher
@@ -146,6 +150,9 @@ final class AudioPlayerService: ObservableObject {
         player.replaceCurrentItem(with: nil)
         currentTrack = nil
         MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+        artworkTask?.cancel()
+        artworkTask = nil
+        activeArtworkURL = nil
         lastNowPlayingSecond = -1
         currentTime = 0
         duration = 0
@@ -407,7 +414,45 @@ final class AudioPlayerService: ObservableObject {
         info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = currentTime
         info[MPNowPlayingInfoPropertyPlaybackRate] = isPlaying ? 1.0 : 0.0
         info[MPNowPlayingInfoPropertyMediaType] = MPNowPlayingInfoMediaType.audio.rawValue
+
+        if activeArtworkURL != track.artworkURL {
+            artworkTask?.cancel()
+            artworkTask = nil
+            activeArtworkURL = track.artworkURL
+            info.removeValue(forKey: MPMediaItemPropertyArtwork)
+
+            if let artworkURL = track.artworkURL {
+                if let cachedImage = artworkCache.object(forKey: artworkURL as NSURL) {
+                    info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: cachedImage.size) { _ in cachedImage }
+                } else {
+                    artworkTask = loadNowPlayingArtwork(from: artworkURL, forTrackID: track.id)
+                }
+            }
+        }
+
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+    }
+
+    private func loadNowPlayingArtwork(from url: URL, forTrackID trackID: String) -> Task<Void, Never> {
+        Task { [weak self] in
+            do {
+                let (data, _) = try await URLSession.shared.data(from: url)
+                guard let image = UIImage(data: data),
+                      let self,
+                      self.currentTrack?.id == trackID,
+                      self.currentTrack?.artworkURL == url,
+                      self.activeArtworkURL == url else { return }
+
+                self.artworkCache.setObject(image, forKey: url as NSURL)
+                var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+                info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+                self.artworkTask = nil
+            } catch {
+                guard let self, self.currentTrack?.id == trackID, self.activeArtworkURL == url else { return }
+                self.artworkTask = nil
+            }
+        }
     }
 
     fileprivate func updateAudioLevel(_ level: Double) {
