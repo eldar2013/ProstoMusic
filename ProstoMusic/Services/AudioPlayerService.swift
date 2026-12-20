@@ -25,7 +25,7 @@ private final class AudioTapCookie {
 @MainActor
 final class AudioMeter: ObservableObject {
     @Published fileprivate(set) var audioLevel: Double = 0
-    @Published fileprivate(set) var audioSpectrum: [Double] = Array(repeating: 0, count: 8)
+    @Published fileprivate(set) var audioSpectrum: [Double] = Array(repeating: 0, count: 6)
 }
 
 @MainActor
@@ -175,7 +175,7 @@ final class AudioPlayerService: ObservableObject {
         currentTime = 0
         duration = 0
         meter.audioLevel = 0
-        meter.audioSpectrum = Array(repeating: 0, count: 8)
+        meter.audioSpectrum = Array(repeating: 0, count: 6)
         isPlaying = false
         isBuffering = false
         errorMessage = nil
@@ -255,7 +255,7 @@ final class AudioPlayerService: ObservableObject {
         errorMessage = nil
         player.pause()
         meter.audioLevel = 0
-        meter.audioSpectrum = Array(repeating: 0, count: 8)
+        meter.audioSpectrum = Array(repeating: 0, count: 6)
         audioTap = nil
         audioMix = nil
         player.replaceCurrentItem(with: AVPlayerItem(url: track.streamURL))
@@ -351,15 +351,15 @@ final class AudioPlayerService: ObservableObject {
                                   buffer.mDataByteSize >= UInt32(MemoryLayout<Float>.size) else { continue }
                             let count = Int(buffer.mDataByteSize) / MemoryLayout<Float>.size
                             let samples = data.bindMemory(to: Float.self, capacity: count)
-                            for index in 0..<count {
+                            for index in stride(from: 0, to: count, by: 16) {
                                 let value = samples[index]
                                 let sample = Double(value)
                                 sumSquares += sample * sample
-                                if index.isMultiple(of: 8), spectrumSamples.count < 512 {
+                                if spectrumSamples.count < 256 {
                                     spectrumSamples.append(value)
                                 }
+                                sampleCount += 1
                             }
-                            sampleCount += count
                         }
                         guard sampleCount > 0 else { return }
                         let rms = min(sqrt(sumSquares / Double(sampleCount)) * 3.2, 1)
@@ -494,8 +494,8 @@ final class AudioPlayerService: ObservableObject {
         guard samples.count > 16 else { return }
         // The tap keeps every fourth source sample. This is close to 11-12 kHz
         // for the common 44.1/48 kHz playback formats.
-        let frequencies = [55.0, 90.0, 160.0, 320.0, 650.0, 1_300.0, 2_600.0, 4_800.0]
-        let sampleRate = 12_000.0
+        let frequencies = [55.0, 110.0, 220.0, 440.0, 880.0, 1_400.0]
+        let sampleRate = 3_000.0
         let count = Double(samples.count)
         let measured = frequencies.enumerated().map { index, frequency -> Double in
             let omega = 2.0 * Double.pi * frequency / sampleRate
@@ -511,7 +511,7 @@ final class AudioPlayerService: ObservableObject {
                 - coefficient * previous * previousPrevious, 0)
             // Compress the huge dynamic range so quiet bass notes still move the display.
             let rawAmplitude = min(sqrt(power) * 2.0 / count, 1.0)
-            let sensitivity = index < 3 ? 9.0 : 6.2
+            let sensitivity = index < 2 ? 9.0 : 6.2
             return min(pow(rawAmplitude, 0.58) * sensitivity, 1.0)
         }
         meter.audioSpectrum = zip(meter.audioSpectrum, measured).map { old, new in
