@@ -23,7 +23,14 @@ private final class AudioTapCookie {
 }
 
 @MainActor
+final class AudioMeter: ObservableObject {
+    @Published fileprivate(set) var audioLevel: Double = 0
+    @Published fileprivate(set) var audioSpectrum: [Double] = Array(repeating: 0, count: 8)
+}
+
+@MainActor
 final class AudioPlayerService: ObservableObject {
+    let meter = AudioMeter()
     @Published private(set) var currentTrack: Track?
     @Published private(set) var isPlaying = false
     @Published private(set) var currentTime: TimeInterval = 0
@@ -31,8 +38,6 @@ final class AudioPlayerService: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var isDownloading = false
     @Published private(set) var isBuffering = false
-    @Published private(set) var audioLevel: Double = 0
-    @Published private(set) var audioSpectrum: [Double] = Array(repeating: 0, count: 8)
 
     private let player = AVPlayer()
     private var audioTap: MTAudioProcessingTap?
@@ -169,8 +174,8 @@ final class AudioPlayerService: ObservableObject {
         lastNowPlayingSecond = -1
         currentTime = 0
         duration = 0
-        audioLevel = 0
-        audioSpectrum = Array(repeating: 0, count: 8)
+        meter.audioLevel = 0
+        meter.audioSpectrum = Array(repeating: 0, count: 8)
         isPlaying = false
         isBuffering = false
         errorMessage = nil
@@ -482,7 +487,7 @@ final class AudioPlayerService: ObservableObject {
     }
 
     fileprivate func updateAudioLevel(_ level: Double) {
-        audioLevel = audioLevel * 0.58 + level * 0.42
+        meter.audioLevel = meter.audioLevel * 0.58 + level * 0.42
     }
 
     fileprivate func updateAudioSpectrum(_ samples: [Float]) {
@@ -509,7 +514,7 @@ final class AudioPlayerService: ObservableObject {
             let sensitivity = index < 3 ? 9.0 : 6.2
             return min(pow(rawAmplitude, 0.58) * sensitivity, 1.0)
         }
-        audioSpectrum = zip(audioSpectrum, measured).map { old, new in
+        meter.audioSpectrum = zip(meter.audioSpectrum, measured).map { old, new in
             old * 0.42 + new * 0.58
         }
     }
