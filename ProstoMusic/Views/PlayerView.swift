@@ -281,7 +281,7 @@ private struct CircularEqualizer: View {
     @ObservedObject var meter: AudioMeter
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !isAnimating)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
             let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.0 : 0
             Canvas { context, size in
                 drawVisualizer(in: &context, size: size, phase: phase, spectrum: meter.audioSpectrum)
@@ -295,7 +295,7 @@ private struct CircularEqualizer: View {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         let radius = min(size.width, size.height) * 0.43
         let innerRadius = radius * 0.66
-        let count = 64
+        let count = 40
         let lineWidth = max(1.35, min(2.4, radius * 0.012))
         let colors: [Color] = [
             Color(red: 0.98, green: 0.35, blue: 0.72),
