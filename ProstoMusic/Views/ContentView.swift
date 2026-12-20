@@ -79,14 +79,14 @@ struct ContentView: View {
                             TrackArtwork(track: currentTrack).frame(width: 42, height: 42)
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(currentTrack.title).font(.caption.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
-                                Text(currentTrack.artist).font(.caption2).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                                Text(currentTrack.title).font(.caption.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                                Text(currentTrack.artist).font(.caption2).foregroundStyle(.primary.opacity(0.55)).lineLimit(1)
                             }
-                            if audioPlayer.isBuffering { ProgressView().tint(.white).scaleEffect(0.8) }
-                            else { Image(systemName: audioPlayer.isPlaying ? "waveform" : "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
+                            if audioPlayer.isBuffering { ProgressView().tint(.primary).scaleEffect(0.8) }
+                            else { Image(systemName: audioPlayer.isPlaying ? "waveform" : "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.primary) }
                         }.padding(6).padding(.trailing, 5)
                             .background(.ultraThinMaterial, in: Capsule())
-                            .overlay(Capsule().stroke(.white.opacity(0.22), lineWidth: 0.8))
+                            .overlay(Capsule().stroke(.primary.opacity(0.22), lineWidth: 0.8))
                     }.buttonStyle(.plain).padding(.trailing, 26)
                 }
                 GlassTabBar(selection: $selectedTab, items: tabs).padding(.horizontal, 26)
@@ -138,18 +138,18 @@ struct ContentView: View {
             VStack(spacing: 0) {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
-                        Text("ProstoMusic").font(.system(size: 14, weight: .bold, design: .rounded)).tracking(1.4).foregroundStyle(.white.opacity(0.55))
-                        Text("Твоя музыка.").font(.system(size: 29, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                        Text("ProstoMusic").font(.system(size: 14, weight: .bold, design: .rounded)).tracking(1.4).foregroundStyle(.primary.opacity(0.55))
+                        Text("Твоя музыка.").font(.system(size: 29, weight: .bold, design: .rounded)).foregroundStyle(.primary)
                     }
                     Spacer()
                     Button { selectedTab = 1 } label: {
-                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).foregroundStyle(.white).frame(width: 46, height: 46).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.white.opacity(0.2)))
+                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).foregroundStyle(.primary).frame(width: 46, height: 46).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.primary.opacity(0.2)))
                     }
                 }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 24)
                 if tracks.isEmpty {
                     VStack(spacing: 10) {
-                        ProgressView().tint(.white)
-                        Text(searchError ?? "Загружаем бесплатную музыку…").font(.footnote).foregroundStyle(.white.opacity(0.65)).multilineTextAlignment(.center)
+                        ProgressView().tint(.primary)
+                        Text(searchError ?? "Загружаем бесплатную музыку…").font(.footnote).foregroundStyle(.primary.opacity(0.65)).multilineTextAlignment(.center)
                     }.frame(height: 220)
                 } else {
                     VStack(spacing: 18) {
@@ -161,13 +161,13 @@ struct ContentView: View {
                 VStack(spacing: 8) {
                     Text("Привет").font(.system(size: 43, weight: .semibold, design: .rounded)).tracking(-1.2)
                     Text("Что будем слушать?").font(.system(size: 34, weight: .bold, design: .rounded)).tracking(-1.3).multilineTextAlignment(.center).minimumScaleFactor(0.75).lineLimit(2)
-                }.foregroundStyle(.white).frame(maxWidth: .infinity)
+                }.foregroundStyle(.primary).frame(maxWidth: .infinity)
                 Spacer(minLength: 22)
                 HStack {
                     Button {
                         if let random = catalog.randomTrack(from: tracks) { openTrack(random, from: tracks, shuffle: true) }
                     } label: {
-                        Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.white).frame(width: 56, height: 56).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.white.opacity(0.3)))
+                        Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.primary).frame(width: 56, height: 56).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.primary.opacity(0.3)))
                     }.buttonStyle(.plain)
                     Spacer()
                 }.padding(.horizontal, 24).padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
@@ -177,24 +177,24 @@ struct ContentView: View {
 
     private var searchView: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Поиск").font(.system(size: 32, weight: .bold, design: .rounded)).foregroundStyle(.white)
+            Text("Поиск").font(.system(size: 32, weight: .bold, design: .rounded)).foregroundStyle(.primary)
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.55))
+                Image(systemName: "magnifyingglass").foregroundStyle(.primary.opacity(0.55))
                 TextField("Название песни или исполнитель", text: $searchText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.search)
                     .onSubmit { addSearchHistory(searchText) }
                 if !searchText.isEmpty {
-                    Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.5)) }
+                    Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.primary.opacity(0.5)) }
                 }
-            }.padding(15).background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(.white.opacity(0.12)))
-            if isSearching { ProgressView("Ищем в SoundCloud, Audius и Internet Archive…").tint(.white).foregroundStyle(.white.opacity(0.7)) }
+            }.padding(15).background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.12)))
+            if isSearching { ProgressView("Ищем в SoundCloud, Audius и Internet Archive…").tint(.primary).foregroundStyle(.primary.opacity(0.7)) }
             if let searchError { Text(searchError).font(.footnote).foregroundStyle(.orange) }
             if searchText.isEmpty {
                 if !searchHistory.isEmpty {
                     HStack {
-                        Text("История поиска").font(.headline).foregroundStyle(.white)
+                        Text("История поиска").font(.headline).foregroundStyle(.primary)
                         Spacer()
                         Button("Удалить историю поиска", role: .destructive) {
                             searchHistory.removeAll()
@@ -207,13 +207,13 @@ struct ContentView: View {
                             ForEach(searchHistory, id: \.self) { query in
                                 HStack(spacing: 12) {
                                     Image(systemName: "clock.arrow.circlepath")
-                                        .foregroundStyle(.white.opacity(0.45))
+                                        .foregroundStyle(.primary.opacity(0.45))
                                     Button {
                                         searchText = query
                                     } label: {
                                         Text(query)
                                             .font(.subheadline)
-                                            .foregroundStyle(.white.opacity(0.9))
+                                            .foregroundStyle(.primary.opacity(0.9))
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .contentShape(Rectangle())
                                     }
@@ -223,21 +223,21 @@ struct ContentView: View {
                                     } label: {
                                         Image(systemName: "xmark")
                                             .font(.system(size: 12, weight: .semibold))
-                                            .foregroundStyle(.white.opacity(0.45))
+                                            .foregroundStyle(.primary.opacity(0.45))
                                             .frame(width: 32, height: 36)
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("Удалить запрос \(query) из истории")
                                 }
                                 .padding(.horizontal, 12)
-                                .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+                                .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
                             }
                         }
                     }
                     .frame(maxHeight: 230)
                 } else {
                     Text("Ищи музыку в SoundCloud, Audius и Internet Archive. Доступность отдельных треков зависит от источника.")
-                        .font(.subheadline).foregroundStyle(.white.opacity(0.55))
+                        .font(.subheadline).foregroundStyle(.primary.opacity(0.55))
                 }
             }
             ScrollView {
@@ -255,8 +255,8 @@ struct ContentView: View {
             HStack(spacing: 14) {
                 Image(systemName: "person.crop.circle.fill").font(.system(size: 58)).foregroundStyle(accent)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Мой профиль").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white)
-                    Text("ProstoMusic").font(.subheadline).foregroundStyle(.white.opacity(0.55))
+                    Text("Мой профиль").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.primary)
+                    Text("ProstoMusic").font(.subheadline).foregroundStyle(.primary.opacity(0.55))
                 }
                 Spacer()
                 Menu {
@@ -279,20 +279,20 @@ struct ContentView: View {
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
                         .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().stroke(.white.opacity(0.2), lineWidth: 0.8))
+                        .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8))
                 }
                 .accessibilityLabel("Действия профиля")
             }
             HStack {
                 Label("\(favorites.count) избранных", systemImage: "heart.fill").foregroundStyle(accent)
                 Spacer()
-                Text("Хранятся на этом устройстве").font(.caption).foregroundStyle(.white.opacity(0.45))
-            }.padding(14).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 15))
+                Text("Хранятся на этом устройстве").font(.caption).foregroundStyle(.primary.opacity(0.45))
+            }.padding(14).background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 15))
             HStack {
-                Text("Избранные песни").font(.title3.bold()).foregroundStyle(.white)
+                Text("Избранные песни").font(.title3.bold()).foregroundStyle(.primary)
                 Spacer()
                 if isSelectingFavorites {
                     Button("Выбрать все") {
@@ -303,13 +303,13 @@ struct ContentView: View {
                         isSelectingFavorites = false
                         selectedFavoriteIDs.removeAll()
                     }
-                    .font(.caption.weight(.semibold)).foregroundStyle(.white)
+                    .font(.caption.weight(.semibold)).foregroundStyle(.primary)
                 }
             }
             if isSelectingFavorites {
                 HStack {
                     Text("Выбрано: \(selectedFavoriteIDs.count)")
-                        .font(.caption).foregroundStyle(.white.opacity(0.65))
+                        .font(.caption).foregroundStyle(.primary.opacity(0.65))
                     Spacer()
                     Button(role: .destructive) {
                         deleteSelectedFavorites()
@@ -322,9 +322,9 @@ struct ContentView: View {
             }
             if favoriteTracks.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: "heart").font(.system(size: 34)).foregroundStyle(.white.opacity(0.4))
-                    Text("Пока ничего нет").font(.headline).foregroundStyle(.white)
-                    Text("Добавляй песни кнопкой с сердцем в результатах поиска.").font(.footnote).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
+                    Image(systemName: "heart").font(.system(size: 34)).foregroundStyle(.primary.opacity(0.4))
+                    Text("Пока ничего нет").font(.headline).foregroundStyle(.primary)
+                    Text("Добавляй песни кнопкой с сердцем в результатах поиска.").font(.footnote).foregroundStyle(.primary.opacity(0.55)).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(.top, 35)
             } else {
                 ScrollView {
@@ -337,7 +337,7 @@ struct ContentView: View {
                                     } label: {
                                         Image(systemName: selectedFavoriteIDs.contains(track.id) ? "checkmark.circle.fill" : "circle")
                                             .font(.system(size: 23, weight: .semibold))
-                                            .foregroundStyle(selectedFavoriteIDs.contains(track.id) ? accent : .white.opacity(0.5))
+                                            .foregroundStyle(selectedFavoriteIDs.contains(track.id) ? accent : .primary.opacity(0.5))
                                             .frame(width: 34, height: 44)
                                     }
                                     .buttonStyle(.plain)
@@ -365,18 +365,18 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Image(systemName: "gearshape.fill").font(.system(size: 32)).foregroundStyle(accent)
-                Text("Настройки").font(.largeTitle.bold()).foregroundStyle(.white)
+                Text("Настройки").font(.largeTitle.bold()).foregroundStyle(.primary)
             }
-            Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.white)
+            Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.primary)
             if let downloadError { Text(downloadError).font(.footnote).foregroundStyle(.orange) }
             Text("Песни хранятся на устройстве и доступны без интернета.")
-                .font(.footnote).foregroundStyle(.white.opacity(0.55))
+                .font(.footnote).foregroundStyle(.primary.opacity(0.55))
             if downloadedLibrary.isEmpty && activeDownloads.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: "arrow.down.circle").font(.system(size: 36)).foregroundStyle(.white.opacity(0.4))
-                    Text("Пока нет скачанных песен").font(.headline).foregroundStyle(.white)
+                    Image(systemName: "arrow.down.circle").font(.system(size: 36)).foregroundStyle(.primary.opacity(0.4))
+                    Text("Пока нет скачанных песен").font(.headline).foregroundStyle(.primary)
                     Text("Нажми кнопку загрузки слева от песни в каталоге.")
-                        .font(.footnote).foregroundStyle(.white.opacity(0.55)).multilineTextAlignment(.center)
+                        .font(.footnote).foregroundStyle(.primary.opacity(0.55)).multilineTextAlignment(.center)
                 }.frame(maxWidth: .infinity).padding(.top, 30)
             } else {
                 ScrollView {
@@ -387,13 +387,13 @@ struct ContentView: View {
                                 TrackArtwork(track: track).frame(width: 54, height: 54)
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                                    Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                                     HStack {
-                                        Text("Загрузка").font(.caption).foregroundStyle(.white.opacity(0.55))
+                                        Text("Загрузка").font(.caption).foregroundStyle(.primary.opacity(0.55))
                                         Spacer()
                                         Text("\(Int(progress * 100))%")
                                             .font(.system(.caption, design: .rounded).weight(.bold).monospacedDigit())
-                                            .foregroundStyle(.white)
+                                            .foregroundStyle(.primary)
                                     }
                                     ProgressView(value: progress).tint(accent)
                                     Button(role: .destructive) {
@@ -408,7 +408,7 @@ struct ContentView: View {
                                     }
                                     .buttonStyle(.plain)
                                 }
-                            }.padding(12).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+                            }.padding(12).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
                         }
                         ForEach(downloadedLibrary) { track in
                             HStack(spacing: 12) {
@@ -416,14 +416,14 @@ struct ContentView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: 12))
                                 Button { playDownloadedTrack(track) } label: {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
-                                        Text(track.artist).font(.caption).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                                        Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                                        Text(track.artist).font(.caption).foregroundStyle(.primary.opacity(0.55)).lineLimit(1)
                                     }.frame(maxWidth: .infinity, alignment: .leading)
                                 }.buttonStyle(.plain)
                                 Button { removeDownload(track) } label: {
                                     Image(systemName: "trash").foregroundStyle(.red.opacity(0.85)).frame(width: 40, height: 44)
                                 }.buttonStyle(.plain).accessibilityLabel("Удалить скачанную песню")
-                            }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+                            }.padding(10).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
                         }
                     }
                 }
@@ -437,10 +437,10 @@ struct ContentView: View {
             Button { downloadTrack(track) } label: {
                 Group {
                     if activeDownloads[track.id] != nil {
-                        ProgressView().tint(.white)
+                        ProgressView().tint(.primary)
                     } else {
                         Image(systemName: downloadedLibrary.contains(where: { $0.id == track.id }) ? "checkmark.circle.fill" : "arrow.down.circle")
-                            .font(.system(size: 21, weight: .semibold)).foregroundStyle(downloadedLibrary.contains(where: { $0.id == track.id }) ? .green : .white.opacity(0.8))
+                            .font(.system(size: 21, weight: .semibold)).foregroundStyle(downloadedLibrary.contains(where: { $0.id == track.id }) ? .green : .primary.opacity(0.8))
                     }
                 }.frame(width: 30, height: 44)
             }.buttonStyle(.plain).disabled(activeDownloads[track.id] != nil || downloadedLibrary.contains(where: { $0.id == track.id }))
@@ -455,25 +455,25 @@ struct ContentView: View {
             .accessibilityLabel("Воспроизвести \(track.title)")
             Button { openTrack(track, from: queue ?? [track]) } label: {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
-                    Text(track.artist).font(.caption).foregroundStyle(.white.opacity(0.55)).lineLimit(1)
+                    Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                    Text(track.artist).font(.caption).foregroundStyle(.primary.opacity(0.55)).lineLimit(1)
                     if sourceCount > 1 { Text("\(sourceCount) источника").font(.caption2.weight(.semibold)).foregroundStyle(accent) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.buttonStyle(.plain)
             Button { toggleFavorite(track) } label: {
                 Image(systemName: favorites.contains(track.id) ? "heart.fill" : "heart")
-                    .font(.system(size: 19, weight: .semibold)).foregroundStyle(favorites.contains(track.id) ? accent : .white.opacity(0.7)).frame(width: 40, height: 44)
+                    .font(.system(size: 19, weight: .semibold)).foregroundStyle(favorites.contains(track.id) ? accent : .primary.opacity(0.7)).frame(width: 40, height: 44)
             }.buttonStyle(.plain).accessibilityLabel(favorites.contains(track.id) ? "Убрать из избранного" : "Добавить в избранное")
         }
         .padding(10)
         .background {
             Button { openTrack(track, from: queue ?? [track]) } label: {
-                RoundedRectangle(cornerRadius: 16).fill(.white.opacity(0.001))
+                RoundedRectangle(cornerRadius: 16).fill(.primary.opacity(0.001))
             }
             .buttonStyle(.plain)
             .accessibilityHidden(true)
         }
-        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func addSearchHistory(_ rawQuery: String) {
@@ -639,7 +639,7 @@ private struct MarqueeTrackLane: View {
                                 Button { onSelect(track) } label: {
                                     TrackArtwork(track: track, isAnimating: true).frame(width: tileSize, height: tileSize)
                                         .clipShape(RoundedRectangle(cornerRadius: 19, style: .continuous))
-                                        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(.white.opacity(0.16), lineWidth: 0.8))
+                                        .overlay(RoundedRectangle(cornerRadius: 19, style: .continuous).stroke(.primary.opacity(0.16), lineWidth: 0.8))
                                 }.buttonStyle(.plain)
                             }
                         }
@@ -660,9 +660,9 @@ struct TrackArtwork: View {
                 let beat = 1 + (isAnimating ? 0.045 * (0.5 + 0.5 * sin(phase)) : 0)
                 ZStack {
                     LinearGradient(colors: palette, startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Circle().fill(.white.opacity(0.23)).frame(width: proxy.size.width * 0.8).offset(x: proxy.size.width * 0.32, y: -proxy.size.height * 0.28).blur(radius: 1)
+                    Circle().fill(.primary.opacity(0.23)).frame(width: proxy.size.width * 0.8).offset(x: proxy.size.width * 0.32, y: -proxy.size.height * 0.28).blur(radius: 1)
                     Circle().fill(palette.last?.opacity(0.9) ?? .pink).frame(width: proxy.size.width * 0.72).offset(x: -proxy.size.width * 0.35, y: proxy.size.height * 0.36).blur(radius: 2)
-                    Image(systemName: track.symbol).font(.system(size: proxy.size.width * 0.40, weight: .light)).foregroundStyle(.white.opacity(0.96)).shadow(color: .black.opacity(0.25), radius: 8, y: 4).scaleEffect(beat)
+                    Image(systemName: track.symbol).font(.system(size: proxy.size.width * 0.40, weight: .light)).foregroundStyle(.primary.opacity(0.96)).shadow(color: .black.opacity(0.25), radius: 8, y: 4).scaleEffect(beat)
                     if let artworkURL = track.artworkURL {
                         AsyncImage(url: artworkURL) { phase in
                             if let image = phase.image {
@@ -681,7 +681,7 @@ struct TrackArtwork: View {
     private var artworkFallback: some View {
         ZStack {
             LinearGradient(colors: palette, startPoint: .topLeading, endPoint: .bottomTrailing)
-            Image(systemName: track.symbol).font(.system(size: 42, weight: .light)).foregroundStyle(.white.opacity(0.9))
+            Image(systemName: track.symbol).font(.system(size: 42, weight: .light)).foregroundStyle(.primary.opacity(0.9))
         }
     }
 
