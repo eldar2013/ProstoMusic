@@ -303,7 +303,7 @@ struct ContentView: View {
                     Spacer()
                     if isSelectingFavorites {
                         Button("Выбрать все") {
-                            selectedFavoriteIDs = Set(favoriteTracks.map(\\.id))
+                            selectedFavoriteIDs = Set(favoriteTracks.map(\.id))
                         }
                         .font(.caption.weight(.semibold)).foregroundStyle(accent)
                         Button("Готово") {
@@ -315,7 +315,7 @@ struct ContentView: View {
                 }
                 if isSelectingFavorites {
                     HStack {
-                        Text("Выбрано: \\(selectedFavoriteIDs.count)")
+                        Text("Выбрано: \(selectedFavoriteIDs.count)")
                             .font(.caption).foregroundStyle(.primary.opacity(0.65))
                         Spacer()
                         Button(role: .destructive) {
