@@ -316,8 +316,10 @@ private struct CircularEqualizer: View {
                 let signal = min(max(level, 0), 1)
                 let band = spectrum.isEmpty ? signal : spectrum[(index * spectrum.count / pointCount) % spectrum.count]
                 let idlePulse = 1.0 + 1.5 * (0.5 + 0.5 * sin(phase * 1.7 + Double(ring)))
+                let bassBoost = spectrum.count >= 3 ? max(spectrum[0], spectrum[1], spectrum[2]) : band
+                let responsiveBand = band * 0.72 + bassBoost * 0.28
                 let amplitude = isAnimating
-                    ? idlePulse + band * (ring == 0 ? 34.0 : 24.0) + signal * (3.0 + 2.0 * wave + detail)
+                    ? idlePulse + responsiveBand * (ring == 0 ? 76.0 : 58.0) + signal * (5.0 + 3.0 * wave + detail)
                     : 1.0
                 let radius = baseRadius + CGFloat(ring) * 10.0 + CGFloat(amplitude)
                 let point = CGPoint(
