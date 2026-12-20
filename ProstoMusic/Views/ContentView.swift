@@ -14,6 +14,9 @@ struct ContentView: View {
     @State private var isImportingFavorites = false
     @State private var playlistMessage: String?
     @State private var downloadError: String?
+    @State private var showingPlaylistActions = false
+    @State private var isSelectingFavorites = false
+    @State private var selectedFavoriteIDs: Set<String> = []
     @State private var favoriteLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "favoriteTracks") ?? Data())) ?? []
     @State private var downloadedLibrary: [Track] = (try? JSONDecoder().decode([Track].self, from: UserDefaults.standard.data(forKey: "downloadedTracks") ?? Data())) ?? []
     @State private var activeDownloads: [String: Track] = [:]
@@ -196,25 +199,68 @@ struct ContentView: View {
                     Text("Мой профиль").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.white)
                     Text("ProstoMusic").font(.subheadline).foregroundStyle(.white.opacity(0.55))
                 }
+                Spacer()
+                Menu {
+                    Button {
+                        showingPlaylistActions = true
+                    } label: {
+                        Label("Плей-лист", systemImage: "music.note.list")
+                    }
+                    Button {
+                        selectedFavoriteIDs.removeAll()
+                        isSelectingFavorites = true
+                    } label: {
+                        Label("Выбрать", systemImage: "checkmark.circle")
+                    }
+                    Button {
+                        downloadAllFavorites()
+                    } label: {
+                        Label("Скачать", systemImage: "arrow.down.circle")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(.ultraThinMaterial, in: Circle())
+                        .overlay(Circle().stroke(.white.opacity(0.2), lineWidth: 0.8))
+                }
+                .accessibilityLabel("Действия профиля")
             }
             HStack {
                 Label("\(favorites.count) избранных", systemImage: "heart.fill").foregroundStyle(accent)
                 Spacer()
                 Text("Хранятся на этом устройстве").font(.caption).foregroundStyle(.white.opacity(0.45))
             }.padding(14).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 15))
-            HStack(spacing: 10) {
-                Button { isExportingFavorites = true } label: {
-                    Label("Экспорт .pmpls", systemImage: "square.and.arrow.up")
-                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 12)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
-                }.buttonStyle(.plain)
-                Button { isImportingFavorites = true } label: {
-                    Label("Импорт .pmpls", systemImage: "square.and.arrow.down")
-                        .font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 12)
-                        .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 13))
-                }.buttonStyle(.plain)
-            }.foregroundStyle(.white)
-            Text("Избранные песни").font(.title3.bold()).foregroundStyle(.white)
+            HStack {
+                Text("Избранные песни").font(.title3.bold()).foregroundStyle(.white)
+                Spacer()
+                if isSelectingFavorites {
+                    Button("Выбрать все") {
+                        selectedFavoriteIDs = Set(favoriteTracks.map(\\.id))
+                    }
+                    .font(.caption.weight(.semibold)).foregroundStyle(accent)
+                    Button("Готово") {
+                        isSelectingFavorites = false
+                        selectedFavoriteIDs.removeAll()
+                    }
+                    .font(.caption.weight(.semibold)).foregroundStyle(.white)
+                }
+            }
+            if isSelectingFavorites {
+                HStack {
+                    Text("Выбрано: \\(selectedFavoriteIDs.count)")
+                        .font(.caption).foregroundStyle(.white.opacity(0.65))
+                    Spacer()
+                    Button(role: .destructive) {
+                        deleteSelectedFavorites()
+                    } label: {
+                        Label("Удалить", systemImage: "trash")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .disabled(selectedFavoriteIDs.isEmpty)
+                }
+            }
             if favoriteTracks.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "heart").font(.system(size: 34)).foregroundStyle(.white.opacity(0.4))
@@ -223,11 +269,37 @@ struct ContentView: View {
                 }.frame(maxWidth: .infinity).padding(.top, 35)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 10) { ForEach(favoriteTracks) { track in trackRow(track, queue: favoriteTracks) } }
+                    LazyVStack(spacing: 10) {
+                        ForEach(favoriteTracks) { track in
+                            if isSelectingFavorites {
+                                HStack(spacing: 10) {
+                                    Button {
+                                        toggleFavoriteSelection(track)
+                                    } label: {
+                                        Image(systemName: selectedFavoriteIDs.contains(track.id) ? "checkmark.circle.fill" : "circle")
+                                            .font(.system(size: 23, weight: .semibold))
+                                            .foregroundStyle(selectedFavoriteIDs.contains(track.id) ? accent : .white.opacity(0.5))
+                                            .frame(width: 34, height: 44)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(selectedFavoriteIDs.contains(track.id) ? "Снять выбор" : "Выбрать песню")
+                                    trackRow(track, queue: favoriteTracks)
+                                }
+                            } else {
+                                trackRow(track, queue: favoriteTracks)
+                            }
+                        }
+                    }
                 }
             }
             Spacer(minLength: 0)
-        }.padding(.horizontal, 22).padding(.top, 22)
+        }
+        .padding(.horizontal, 22).padding(.top, 22)
+        .confirmationDialog("Плей-лист", isPresented: $showingPlaylistActions, titleVisibility: .visible) {
+            Button("Экспорт .pmpls") { isExportingFavorites = true }
+            Button("Импорт .pmpls") { isImportingFavorites = true }
+            Button("Отмена", role: .cancel) {}
+        }
     }
 
     private var settingsView: some View {
@@ -314,6 +386,29 @@ struct ContentView: View {
                     .font(.system(size: 19, weight: .semibold)).foregroundStyle(favorites.contains(track.id) ? accent : .white.opacity(0.7)).frame(width: 40, height: 44)
             }.buttonStyle(.plain).accessibilityLabel(favorites.contains(track.id) ? "Убрать из избранного" : "Добавить в избранное")
         }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func toggleFavoriteSelection(_ track: Track) {
+        if selectedFavoriteIDs.contains(track.id) {
+            selectedFavoriteIDs.remove(track.id)
+        } else {
+            selectedFavoriteIDs.insert(track.id)
+        }
+    }
+
+    private func deleteSelectedFavorites() {
+        favoriteLibrary.removeAll { selectedFavoriteIDs.contains($0.id) }
+        selectedFavoriteIDs.removeAll()
+        isSelectingFavorites = false
+        if let data = try? JSONEncoder().encode(favoriteLibrary) {
+            UserDefaults.standard.set(data, forKey: "favoriteTracks")
+        }
+    }
+
+    private func downloadAllFavorites() {
+        for track in favoriteLibrary {
+            downloadTrack(track)
+        }
     }
 
     private func handlePlaylistExport(_ result: Result<URL, Error>) {
