@@ -35,7 +35,7 @@ struct PlayerView: View {
                         TrackArtwork(track: displayedTrack, isAnimating: isPlaying)
                             .aspectRatio(1, contentMode: .fit)
                             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(.white.opacity(0.35), lineWidth: 0.8))
+                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(.primary.opacity(0.35), lineWidth: 0.8))
                             .shadow(color: .black.opacity(0.3), radius: 24, y: 12)
                             .transition(.scale.combined(with: .opacity))
                     }
@@ -48,12 +48,12 @@ struct PlayerView: View {
                 VStack(spacing: 5) {
                     Text(displayedTrack.title)
                         .font(.system(size: 29, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.75)
                     Text(displayedTrack.artist)
                         .font(.system(size: 16, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(.primary.opacity(0.65))
                 }
                 .frame(maxWidth: .infinity)
 
@@ -70,7 +70,7 @@ struct PlayerView: View {
                         Text(timeString(audioPlayer.duration > 0 ? audioPlayer.duration : displayedTrack.duration))
                     }
                     .font(.system(size: 12, weight: .medium, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.78))
+                    .foregroundStyle(.primary.opacity(0.78))
                 }
                 .padding(.top, 20)
                 .padding(.horizontal, 22)
@@ -85,10 +85,10 @@ struct PlayerView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Текст песни")
                             .font(.system(size: 19, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.primary)
                         Text("Текст появится после подключения источника, который предоставляет его на законных основаниях.")
                             .font(.system(size: 14))
-                            .foregroundStyle(.white.opacity(0.62))
+                            .foregroundStyle(.primary.opacity(0.62))
                             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
                     }
                     .padding(.horizontal, 24)
@@ -97,7 +97,7 @@ struct PlayerView: View {
                     HStack(alignment: .center, spacing: 0) {
                         Button { onDownload(displayedTrack) } label: {
                             Group {
-                                if isDownloading { ProgressView().tint(.white) }
+                                if isDownloading { ProgressView().tint(.primary) }
                                 else { Image(systemName: isDownloaded ? "checkmark.circle.fill" : "arrow.down.to.line")
                                     .foregroundStyle(isDownloaded ? .green : .white) }
                             }.font(.system(size: 22, weight: .semibold)).frame(width: 42, height: 52)
@@ -113,10 +113,10 @@ struct PlayerView: View {
                             }
                         } label: {
                             ZStack {
-                                Circle().fill(.white).frame(width: 82, height: 82)
+                                Circle().fill(Color.primary).frame(width: 82, height: 82)
                                 if isLoading { ProgressView().tint(.black).scaleEffect(1.25) }
                                 else { Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                    .font(.system(size: 29, weight: .bold)).foregroundStyle(.black) }
+                                    .font(.system(size: 29, weight: .bold)).foregroundStyle(Color(uiColor: .systemBackground)) }
                             }
                         }
                         Spacer(minLength: 8)
@@ -131,7 +131,7 @@ struct PlayerView: View {
                                 .foregroundStyle(isFavorite ? Color(red: 1, green: 0.65, blue: 0.25) : .white)
                                 .frame(width: 42, height: 52)
                         }
-                    }.foregroundStyle(.white).buttonStyle(.plain)
+                    }.foregroundStyle(.primary).buttonStyle(.plain)
                 }
 
                 Spacer(minLength: 16)
@@ -151,7 +151,7 @@ struct PlayerView: View {
                             Spacer()
                             Image(systemName: "text.alignleft").opacity(0)
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .padding(.horizontal, 18)
                         .frame(height: 56)
                         .modifier(PlayerGlassCapsule())
@@ -165,7 +165,7 @@ struct PlayerView: View {
                             Text("Источники")
                                 .font(.system(size: 10, weight: .semibold))
                         }
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .frame(width: 92, height: 56)
                         .modifier(PlayerGlassCapsule())
                     }
@@ -177,9 +177,8 @@ struct PlayerView: View {
             }
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(red: 0.105, green: 0.105, blue: 0.12).ignoresSafeArea())
+            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
         }
-        .preferredColorScheme(.dark)
         .sheet(isPresented: $showsSources) {
             NavigationStack {
                 List {
@@ -194,34 +193,33 @@ struct PlayerView: View {
                                     TrackArtwork(track: source).frame(width: 48, height: 48)
                                         .clipShape(RoundedRectangle(cornerRadius: 9))
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(sourceName(for: source)).font(.subheadline.weight(.semibold)).foregroundStyle(.white)
-                                        Text(source.title).font(.caption).foregroundStyle(.white.opacity(0.65)).lineLimit(1)
+                                        Text(sourceName(for: source)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                                        Text(source.title).font(.caption).foregroundStyle(.primary.opacity(0.65)).lineLimit(1)
                                         Text(source.licenseURL.contains("creativecommons.org") ? "Creative Commons" : "Доступно в каталоге")
-                                            .font(.caption2).foregroundStyle(.white.opacity(0.48))
+                                            .font(.caption2).foregroundStyle(.primary.opacity(0.48))
                                     }
                                     Spacer()
                                     if source.id == displayedTrack.id {
                                         Image(systemName: "checkmark.circle.fill").foregroundStyle(Color(red: 1, green: 0.65, blue: 0.25))
                                     } else {
-                                        Image(systemName: "play.circle").foregroundStyle(.white.opacity(0.8))
+                                        Image(systemName: "play.circle").foregroundStyle(.primary.opacity(0.8))
                                     }
                                 }.padding(.vertical, 4)
-                            }.listRowBackground(Color.white.opacity(0.055))
+                            }.listRowBackground(Color.primary.opacity(0.055))
                         }
                     } header: { Text("Доступные версии") }
                     Section {
                         Text("Показаны только реально найденные версии, которые ProstoMusic может воспроизводить напрямую. Закрытые каталоги не выдаются за доступные потоки.")
-                            .font(.footnote).foregroundStyle(.white.opacity(0.6))
+                            .font(.footnote).foregroundStyle(.primary.opacity(0.6))
                     }
                 }
                 .scrollContentBackground(.hidden)
-                .background(Color(red: 0.105, green: 0.105, blue: 0.12))
+                .background(Color(uiColor: .systemBackground))
                 .navigationTitle("Источники")
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { showsSources = false }.foregroundStyle(.white) } }
+                .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { showsSources = false }.foregroundStyle(.primary) } }
             }
-            .preferredColorScheme(.dark)
-        }
+                    }
     }
 
     private func sourceName(for track: Track) -> String {
@@ -236,7 +234,7 @@ struct PlayerView: View {
             Button { dismiss() } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .frame(width: 42, height: 42)
                     .modifier(PlayerGlassCircle())
             }
@@ -246,14 +244,14 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "stop.fill")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .frame(width: 42, height: 42)
                     .modifier(PlayerGlassCircle())
             }.accessibilityLabel("Остановить и закрыть песню")
             Spacer(minLength: 0)
             Text(track.title)
                 .font(.system(size: 21, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Spacer(minLength: 0)
@@ -264,7 +262,7 @@ struct PlayerView: View {
             } label: {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .frame(width: 42, height: 42)
                     .modifier(PlayerGlassCircle())
             }
@@ -284,7 +282,7 @@ private struct CircularEqualizer: View {
     let spectrum: [Double]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isAnimating)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 18, paused: !isAnimating)) { timeline in
             let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.0 : 0
             Canvas { context, size in
                 drawVisualizer(in: &context, size: size, phase: phase, spectrum: spectrum)
@@ -360,7 +358,7 @@ private struct WaveformProgress: View {
         TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isPlaying)) { timeline in
             let phase = isPlaying ? timeline.date.timeIntervalSinceReferenceDate * 3 : 0
             Canvas { context, size in
-                let count = 92
+                let count = 64
                 let mid = size.height / 2
                 for index in 0..<count {
                     let x = CGFloat(index) / CGFloat(count - 1) * size.width
@@ -369,7 +367,7 @@ private struct WaveformProgress: View {
                     let height = 4 + CGFloat(wave * detail) * (size.height * 0.78)
                     let rect = CGRect(x: x, y: mid - height / 2, width: 2.2, height: height)
                     context.fill(Path(roundedRect: rect, cornerRadius: 1.1),
-                                 with: .color(x / size.width <= progress ? .white : .white.opacity(0.28)))
+                                 with: .color(x / size.width <= progress ? .white : .primary.opacity(0.28)))
                 }
             }
         }
@@ -390,7 +388,7 @@ private struct PlayerGlassCapsule: ViewModifier {
     private func fallback(_ content: Content) -> some View {
         content
             .background(.ultraThinMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(.white.opacity(0.3), lineWidth: 0.8))
+            .overlay(Capsule().strokeBorder(.primary.opacity(0.3), lineWidth: 0.8))
             .shadow(color: .black.opacity(0.22), radius: 16, y: 7)
     }
 }
@@ -402,11 +400,11 @@ private struct PlayerGlassCircle: ViewModifier {
             content.glassEffect(.regular, in: Circle())
         } else {
             content.background(.ultraThinMaterial, in: Circle())
-                .overlay(Circle().stroke(.white.opacity(0.3), lineWidth: 0.8))
+                .overlay(Circle().stroke(.primary.opacity(0.3), lineWidth: 0.8))
         }
         #else
         content.background(.ultraThinMaterial, in: Circle())
-            .overlay(Circle().stroke(.white.opacity(0.3), lineWidth: 0.8))
+            .overlay(Circle().stroke(.primary.opacity(0.3), lineWidth: 0.8))
         #endif
     }
 }
