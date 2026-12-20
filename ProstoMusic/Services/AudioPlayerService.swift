@@ -174,7 +174,7 @@ final class AudioPlayerService: ObservableObject {
         lastNowPlayingSecond = -1
         currentTime = 0
         duration = 0
-        meter.audioLevel = 0
+        meter.meter.audioLevel = 0
         meter.audioSpectrum = Array(repeating: 0, count: 8)
         isPlaying = false
         isBuffering = false
@@ -254,7 +254,7 @@ final class AudioPlayerService: ObservableObject {
         isBuffering = true
         errorMessage = nil
         player.pause()
-        audioLevel = 0
+        meter.audioLevel = 0
         audioSpectrum = Array(repeating: 0, count: 8)
         audioTap = nil
         audioMix = nil
@@ -288,7 +288,7 @@ final class AudioPlayerService: ObservableObject {
             errorMessage = "Источник не разрешил воспроизведение. Попробуй открыть эту песню позже."
             isPlaying = false
             isBuffering = false
-            audioLevel = 0
+            meter.audioLevel = 0
             return
         }
 
@@ -301,7 +301,7 @@ final class AudioPlayerService: ObservableObject {
             errorMessage = "Не удалось обновить ссылку на аудио. Возможно, источник временно недоступен."
             isPlaying = false
             isBuffering = false
-            audioLevel = 0
+            meter.audioLevel = 0
             return
         }
 
