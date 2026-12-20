@@ -87,7 +87,7 @@ struct ContentView: View {
                             if audioPlayer.isBuffering { ProgressView().tint(.primary).scaleEffect(0.8) }
                             else { Image(systemName: audioPlayer.isPlaying ? "waveform" : "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.primary) }
                         }.padding(6).padding(.trailing, 5)
-                            .background(.ultraThinMaterial, in: Capsule())
+                            .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Capsule())
                             .overlay(Capsule().stroke(.primary.opacity(0.22), lineWidth: 0.8))
                     }.buttonStyle(.plain).padding(.trailing, 26)
                 }
@@ -145,7 +145,7 @@ struct ContentView: View {
                     }
                     Spacer()
                     Button { selectedTab = 1 } label: {
-                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).foregroundStyle(.primary).frame(width: 46, height: 46).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.primary.opacity(0.2)))
+                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).foregroundStyle(.primary).frame(width: 46, height: 46).background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle()).overlay(Circle().stroke(.primary.opacity(0.2)))
                     }
                 }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 24)
                 if tracks.isEmpty {
@@ -169,7 +169,7 @@ struct ContentView: View {
                     Button {
                         if let random = catalog.randomTrack(from: tracks) { openTrack(random, from: tracks, shuffle: true) }
                     } label: {
-                        Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.primary).frame(width: 56, height: 56).background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(.primary.opacity(0.3)))
+                        Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.primary).frame(width: 56, height: 56).background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle()).overlay(Circle().stroke(.primary.opacity(0.3)))
                     }.buttonStyle(.plain)
                     Spacer()
                 }.padding(.horizontal, 24).padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
@@ -283,7 +283,7 @@ struct ContentView: View {
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
-                        .background(.ultraThinMaterial, in: Circle())
+                        .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle())
                         .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8))
                 }
                 .accessibilityLabel("Действия профиля")
