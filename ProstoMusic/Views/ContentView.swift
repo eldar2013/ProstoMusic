@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var selectedTab = 0
     @State private var showingPlayer = false
     @State private var searchText = ""
+    @State private var searchHistory: [String] = UserDefaults.standard.stringArray(forKey: "searchHistory") ?? []
     @State private var isSearching = false
     @State private var searchError: String?
     @State private var isExportingFavorites = false
@@ -170,7 +171,11 @@ struct ContentView: View {
             Text("Поиск").font(.system(size: 32, weight: .bold, design: .rounded)).foregroundStyle(.white)
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.white.opacity(0.55))
-                TextField("Название песни или исполнитель", text: $searchText).textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
+                TextField("Название песни или исполнитель", text: $searchText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.search)
+                    .onSubmit { addSearchHistory(searchText) }
                 if !searchText.isEmpty {
                     Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.white.opacity(0.5)) }
                 }
@@ -178,8 +183,53 @@ struct ContentView: View {
             if isSearching { ProgressView("Ищем в SoundCloud, Audius и Internet Archive…").tint(.white).foregroundStyle(.white.opacity(0.7)) }
             if let searchError { Text(searchError).font(.footnote).foregroundStyle(.orange) }
             if searchText.isEmpty {
-                Text("Ищи музыку в SoundCloud, Audius и Internet Archive. Доступность отдельных треков зависит от источника.")
-                    .font(.subheadline).foregroundStyle(.white.opacity(0.55))
+                if !searchHistory.isEmpty {
+                    HStack {
+                        Text("История поиска").font(.headline).foregroundStyle(.white)
+                        Spacer()
+                        Button("Удалить историю поиска", role: .destructive) {
+                            searchHistory.removeAll()
+                            UserDefaults.standard.removeObject(forKey: "searchHistory")
+                        }
+                        .font(.caption.weight(.semibold))
+                    }
+                    ScrollView {
+                        LazyVStack(spacing: 8) {
+                            ForEach(searchHistory, id: \.self) { query in
+                                HStack(spacing: 12) {
+                                    Image(systemName: "clock.arrow.circlepath")
+                                        .foregroundStyle(.white.opacity(0.45))
+                                    Button {
+                                        searchText = query
+                                    } label: {
+                                        Text(query)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.white.opacity(0.9))
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    Button {
+                                        removeSearchHistoryItem(query)
+                                    } label: {
+                                        Image(systemName: "xmark")
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(.white.opacity(0.45))
+                                            .frame(width: 32, height: 36)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Удалить запрос \(query) из истории")
+                                }
+                                .padding(.horizontal, 12)
+                                .background(.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 230)
+                } else {
+                    Text("Ищи музыку в SoundCloud, Audius и Internet Archive. Доступность отдельных треков зависит от источника.")
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.55))
+                }
             }
             ScrollView {
                 LazyVStack(spacing: 10) {
@@ -373,7 +423,14 @@ struct ContentView: View {
                 }.frame(width: 30, height: 44)
             }.buttonStyle(.plain).disabled(activeDownloads[track.id] != nil || downloadedLibrary.contains(where: { $0.id == track.id }))
                 .accessibilityLabel("Скачать песню")
-            TrackArtwork(track: track).frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 12))
+            Button { openTrack(track, from: queue ?? [track]) } label: {
+                TrackArtwork(track: track)
+                    .frame(width: 54, height: 54)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Воспроизвести \(track.title)")
             Button { openTrack(track, from: queue ?? [track]) } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
@@ -385,7 +442,30 @@ struct ContentView: View {
                 Image(systemName: favorites.contains(track.id) ? "heart.fill" : "heart")
                     .font(.system(size: 19, weight: .semibold)).foregroundStyle(favorites.contains(track.id) ? accent : .white.opacity(0.7)).frame(width: 40, height: 44)
             }.buttonStyle(.plain).accessibilityLabel(favorites.contains(track.id) ? "Убрать из избранного" : "Добавить в избранное")
-        }.padding(10).background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+        }
+        .padding(10)
+        .background {
+            Button { openTrack(track, from: queue ?? [track]) } label: {
+                RoundedRectangle(cornerRadius: 16).fill(.white.opacity(0.001))
+            }
+            .buttonStyle(.plain)
+            .accessibilityHidden(true)
+        }
+        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func addSearchHistory(_ rawQuery: String) {
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+        searchHistory.removeAll { $0.localizedCaseInsensitiveCompare(query) == .orderedSame }
+        searchHistory.insert(query, at: 0)
+        if searchHistory.count > 30 { searchHistory = Array(searchHistory.prefix(30)) }
+        UserDefaults.standard.set(searchHistory, forKey: "searchHistory")
+    }
+
+    private func removeSearchHistoryItem(_ query: String) {
+        searchHistory.removeAll { $0 == query }
+        UserDefaults.standard.set(searchHistory, forKey: "searchHistory")
     }
 
     private func toggleFavoriteSelection(_ track: Track) {
