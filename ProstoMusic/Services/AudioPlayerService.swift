@@ -7,7 +7,19 @@ import UIKit
 
 private final class AudioTapCookie {
     weak var owner: AudioPlayerService?
+    private let updateLock = NSLock()
+    private var lastSpectrumUpdate: CFTimeInterval = 0
+
     init(owner: AudioPlayerService) { self.owner = owner }
+
+    func shouldPublishSpectrum() -> Bool {
+        let now = CACurrentMediaTime()
+        updateLock.lock()
+        defer { updateLock.unlock() }
+        guard now - lastSpectrumUpdate >= 0.075 else { return false }
+        lastSpectrumUpdate = now
+        return true
+    }
 }
 
 @MainActor
@@ -321,7 +333,7 @@ final class AudioPlayerService: ObservableObject {
                         let status = MTAudioProcessingTapGetSourceAudio(tap, requestedFrames, bufferList, flagsOut, nil, framesOut)
                         guard status == noErr else { return }
                         let cookie = Unmanaged<AudioTapCookie>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
-                        guard let owner = cookie.owner else { return }
+                        guard let owner = cookie.owner, cookie.shouldPublishSpectrum() else { return }
                         let buffers = UnsafeMutableAudioBufferListPointer(bufferList)
                         var sumSquares = 0.0
                         var sampleCount = 0
@@ -491,11 +503,11 @@ final class AudioPlayerService: ObservableObject {
                 - coefficient * previous * previousPrevious, 0)
             // Compress the huge dynamic range so quiet bass notes still move the display.
             let rawAmplitude = min(sqrt(power) * 2.0 / count, 1.0)
-            let sensitivity = index < 3 ? 5.5 : 4.0
+            let sensitivity = index < 3 ? 9.0 : 6.2
             return min(pow(rawAmplitude, 0.58) * sensitivity, 1.0)
         }
         audioSpectrum = zip(audioSpectrum, measured).map { old, new in
-            old * 0.18 + new * 0.82
+            old * 0.42 + new * 0.58
         }
     }
 }
