@@ -472,10 +472,12 @@ final class AudioPlayerService: ObservableObject {
 
     fileprivate func updateAudioSpectrum(_ samples: [Float]) {
         guard samples.count > 16 else { return }
-        let frequencies = [60.0, 120.0, 250.0, 500.0, 1_000.0, 2_000.0, 4_000.0, 5_000.0]
-        let sampleRate = 11_025.0
+        // The tap keeps every fourth source sample. This is close to 11-12 kHz
+        // for the common 44.1/48 kHz playback formats.
+        let frequencies = [55.0, 90.0, 160.0, 320.0, 650.0, 1_300.0, 2_600.0, 4_800.0]
+        let sampleRate = 12_000.0
         let count = Double(samples.count)
-        let measured = frequencies.map { frequency -> Double in
+        let measured = frequencies.enumerated().map { index, frequency -> Double in
             let omega = 2.0 * Double.pi * frequency / sampleRate
             let coefficient = 2.0 * cos(omega)
             var previous = 0.0
@@ -487,10 +489,13 @@ final class AudioPlayerService: ObservableObject {
             }
             let power = max(previous * previous + previousPrevious * previousPrevious
                 - coefficient * previous * previousPrevious, 0)
-            return min(sqrt(power) / count * 9.0, 1.0)
+            // Compress the huge dynamic range so quiet bass notes still move the display.
+            let rawAmplitude = min(sqrt(power) * 2.0 / count, 1.0)
+            let sensitivity = index < 3 ? 5.5 : 4.0
+            return min(pow(rawAmplitude, 0.58) * sensitivity, 1.0)
         }
         audioSpectrum = zip(audioSpectrum, measured).map { old, new in
-            old * 0.35 + new * 0.65
+            old * 0.18 + new * 0.82
         }
     }
 }
