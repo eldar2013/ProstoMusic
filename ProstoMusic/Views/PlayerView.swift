@@ -284,12 +284,10 @@ private struct CircularEqualizer: View {
     let spectrum: [Double]
 
     var body: some View {
-        GeometryReader { _ in
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isAnimating)) { timeline in
-                let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.2 : 0
-                Canvas { context, size in
-                    drawVisualizer(in: &context, size: size, phase: phase, spectrum: spectrum)
-                }
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isAnimating)) { timeline in
+            let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.0 : 0
+            Canvas { context, size in
+                drawVisualizer(in: &context, size: size, phase: phase, spectrum: spectrum)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -300,13 +298,14 @@ private struct CircularEqualizer: View {
         let center = CGPoint(x: size.width / 2, y: size.height / 2)
         let radius = min(size.width, size.height) * 0.43
         let innerRadius = radius * 0.66
-        let count = 144
-        let lineWidth = max(1.35, min(2.6, radius * 0.012))
+        let count = 96
+        let lineWidth = max(1.35, min(2.4, radius * 0.012))
         let colors: [Color] = [
             Color(red: 0.98, green: 0.35, blue: 0.72),
             Color(red: 0.77, green: 0.32, blue: 0.98),
             Color(red: 0.48, green: 0.38, blue: 1.0)
         ]
+
         let disc = CGRect(x: center.x - innerRadius + 2, y: center.y - innerRadius + 2,
                           width: (innerRadius - 2) * 2, height: (innerRadius - 2) * 2)
         context.fill(Path(ellipseIn: disc), with: .radialGradient(
@@ -316,26 +315,36 @@ private struct CircularEqualizer: View {
         ))
 
         let bands = spectrum.isEmpty ? Array(repeating: 0.0, count: 8) : spectrum
+        let bandCount = bands.count
+        let bass = max(bands[0], bands[min(1, bandCount - 1)])
+        var paths = [Path(), Path(), Path()]
+
         for index in 0..<count {
             let angle = Double(index) / Double(count) * .pi * 2 - .pi / 2
-            let position = Double(index) / Double(count) * Double(bands.count)
-            let bandIndex = Int(position) % bands.count
-            let nextIndex = (bandIndex + 1) % bands.count
+            let position = Double(index) / Double(count) * Double(bandCount)
+            let bandIndex = Int(position) % bandCount
+            let nextIndex = (bandIndex + 1) % bandCount
             let fraction = position - floor(position)
             let band = bands[bandIndex] * (1 - fraction) + bands[nextIndex] * fraction
-            let previous = bands[(bandIndex + bands.count - 1) % bands.count]
-            let bass = max(bands[0], bands[min(1, bands.count - 1)])
+            let previous = bands[(bandIndex + bandCount - 1) % bandCount]
             let amplitude = band * 0.78 + previous * 0.12 + bass * 0.10
             let idle = isAnimating ? 0.025 + 0.018 * (0.5 + 0.5 * sin(phase * 1.4 + Double(index) * 0.11)) : 0
             let length = 5 + idle * radius + (isAnimating ? amplitude * radius * 0.58 : 0)
             let outerRadius = min(innerRadius + length, radius)
-            var bar = Path()
-            bar.move(to: CGPoint(x: center.x + cos(CGFloat(angle)) * innerRadius,
-                                 y: center.y + sin(CGFloat(angle)) * innerRadius))
-            bar.addLine(to: CGPoint(x: center.x + cos(CGFloat(angle)) * outerRadius,
-                                    y: center.y + sin(CGFloat(angle)) * outerRadius))
-            let colorIndex = min(Int(Double(index) / Double(count) * Double(colors.count)), colors.count - 1)
-            context.stroke(bar, with: .color(colors[colorIndex].opacity(0.82)),
+
+            let colorIndex = min(index * colors.count / count, colors.count - 1)
+            paths[colorIndex].move(to: CGPoint(
+                x: center.x + cos(CGFloat(angle)) * innerRadius,
+                y: center.y + sin(CGFloat(angle)) * innerRadius
+            ))
+            paths[colorIndex].addLine(to: CGPoint(
+                x: center.x + cos(CGFloat(angle)) * outerRadius,
+                y: center.y + sin(CGFloat(angle)) * outerRadius
+            ))
+        }
+
+        for index in paths.indices {
+            context.stroke(paths[index], with: .color(colors[index].opacity(0.82)),
                            style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
         }
         context.stroke(Path(ellipseIn: disc.insetBy(dx: -1, dy: -1)),
