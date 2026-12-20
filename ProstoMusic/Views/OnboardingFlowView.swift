@@ -127,11 +127,7 @@ struct OnboardingFlowView: View {
                 .font(.system(size: 16, weight: .medium)).foregroundStyle(muted)
                 .multilineTextAlignment(.center).padding(.top, 10)
             VStack(spacing: 7) {
-                Label("ДЕМОНСТРАЦИЯ", systemImage: "info.circle.fill")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .tracking(1.1)
-                    .foregroundStyle(.orange)
-                Text("Подписка пока не подключена к App Store. Это макет экрана: реальные платежи не принимаются, деньги не списываются, подписка не оформляется и автопродления нет.")
+                Text("Покупки через App Store пока недоступны. Подписка станет доступна после подключения платёжной системы.")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(muted)
                     .multilineTextAlignment(.center)
@@ -150,7 +146,7 @@ struct OnboardingFlowView: View {
                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(muted).padding(.top, 24)
                 .disabled(true)
             Spacer()
-            Text("Демо-цены указаны только для примера. Никаких покупок или подписок эта страница не создаёт.")
+            Text("Покупки и восстановление подписки станут доступны после подключения App Store.")
                 .font(.system(size: 11)).foregroundStyle(muted.opacity(0.8))
                 .multilineTextAlignment(.center).padding(.bottom, 28)
         }
