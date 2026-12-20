@@ -16,7 +16,7 @@ private final class AudioTapCookie {
         let now = ProcessInfo.processInfo.systemUptime
         updateLock.lock()
         defer { updateLock.unlock() }
-        guard now - lastSpectrumUpdate >= 0.18 else { return false }
+        guard now - lastSpectrumUpdate >= 0.07 else { return false }
         lastSpectrumUpdate = now
         return true
     }
@@ -355,7 +355,7 @@ final class AudioPlayerService: ObservableObject {
                                 let value = samples[index]
                                 let sample = Double(value)
                                 sumSquares += sample * sample
-                                if spectrumSamples.count < 256 {
+                                if spectrumSamples.count < 192 {
                                     spectrumSamples.append(value)
                                 }
                                 sampleCount += 1
@@ -492,8 +492,7 @@ final class AudioPlayerService: ObservableObject {
 
     fileprivate func updateAudioSpectrum(_ samples: [Float]) {
         guard samples.count > 16 else { return }
-        // The tap keeps every fourth source sample. This is close to 11-12 kHz
-        // for the common 44.1/48 kHz playback formats.
+        // The tap keeps every sixteenth source sample, reducing analysis cost.
         let frequencies = [55.0, 110.0, 220.0, 440.0, 880.0, 1_400.0]
         let sampleRate = 3_000.0
         let count = Double(samples.count)
