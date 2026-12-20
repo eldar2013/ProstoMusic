@@ -29,7 +29,7 @@ struct PlayerView: View {
 
                 ZStack {
                     if showsEqualizer {
-                        CircularEqualizer(isAnimating: isPlaying, audioLevel: audioPlayer.audioLevel, spectrum: audioPlayer.audioSpectrum)
+                        CircularEqualizer(isAnimating: isPlaying, meter: audioPlayer.meter)
                             .transition(.opacity)
                     } else {
                         TrackArtwork(track: displayedTrack, isAnimating: isPlaying)
@@ -99,7 +99,7 @@ struct PlayerView: View {
                             Group {
                                 if isDownloading { ProgressView().tint(.primary) }
                                 else { Image(systemName: isDownloaded ? "checkmark.circle.fill" : "arrow.down.to.line")
-                                    .foregroundStyle(isDownloaded ? .green : .white) }
+                                    .foregroundStyle(isDownloaded ? .green : .primary) }
                             }.font(.system(size: 22, weight: .semibold)).frame(width: 42, height: 52)
                         }.disabled(isDownloaded || isDownloading)
                         Spacer(minLength: 8)
@@ -114,7 +114,7 @@ struct PlayerView: View {
                         } label: {
                             ZStack {
                                 Circle().fill(Color.primary).frame(width: 82, height: 82)
-                                if isLoading { ProgressView().tint(.black).scaleEffect(1.25) }
+                                if isLoading { ProgressView().tint(Color(uiColor: .systemBackground)).scaleEffect(1.25) }
                                 else { Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                                     .font(.system(size: 29, weight: .bold)).foregroundStyle(Color(uiColor: .systemBackground)) }
                             }
@@ -128,7 +128,7 @@ struct PlayerView: View {
                         Button { onFavorite(displayedTrack) } label: {
                             Image(systemName: isFavorite ? "heart.fill" : "heart")
                                 .font(.system(size: 25, weight: .semibold))
-                                .foregroundStyle(isFavorite ? Color(red: 1, green: 0.65, blue: 0.25) : .white)
+                                .foregroundStyle(isFavorite ? Color(red: 1, green: 0.65, blue: 0.25) : .primary)
                                 .frame(width: 42, height: 52)
                         }
                     }.foregroundStyle(.primary).buttonStyle(.plain)
@@ -278,14 +278,13 @@ struct PlayerView: View {
 
 private struct CircularEqualizer: View {
     let isAnimating: Bool
-    let audioLevel: Double
-    let spectrum: [Double]
+    @ObservedObject var meter: AudioMeter
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 18, paused: !isAnimating)) { timeline in
             let phase = isAnimating ? timeline.date.timeIntervalSinceReferenceDate * 2.0 : 0
             Canvas { context, size in
-                drawVisualizer(in: &context, size: size, phase: phase, spectrum: spectrum)
+                drawVisualizer(in: &context, size: size, phase: phase, spectrum: meter.audioSpectrum)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -355,10 +354,10 @@ private struct WaveformProgress: View {
     let isPlaying: Bool
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isPlaying)) { timeline in
+        TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !isPlaying)) { timeline in
             let phase = isPlaying ? timeline.date.timeIntervalSinceReferenceDate * 3 : 0
             Canvas { context, size in
-                let count = 64
+                let count = 48
                 let mid = size.height / 2
                 for index in 0..<count {
                     let x = CGFloat(index) / CGFloat(count - 1) * size.width
@@ -367,7 +366,7 @@ private struct WaveformProgress: View {
                     let height = 4 + CGFloat(wave * detail) * (size.height * 0.78)
                     let rect = CGRect(x: x, y: mid - height / 2, width: 2.2, height: height)
                     context.fill(Path(roundedRect: rect, cornerRadius: 1.1),
-                                 with: .color(x / size.width <= progress ? .white : .primary.opacity(0.28)))
+                                 with: .color(x / size.width <= progress ? .primary : .primary.opacity(0.28)))
                 }
             }
         }
