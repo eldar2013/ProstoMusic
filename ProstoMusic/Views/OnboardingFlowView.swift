@@ -103,7 +103,7 @@ struct OnboardingFlowView: View {
                     Image(systemName: "arrow.right")
                         .font(.system(size: 21, weight: .semibold)).foregroundStyle(foreground)
                         .frame(width: 64, height: 64)
-                        .background(.ultraThinMaterial, in: Circle())
+                        .pmSurface(Circle())
                         .overlay(Circle().stroke(foreground.opacity(0.18), lineWidth: 1))
                         .shadow(color: foreground.opacity(0.08), radius: 18, y: 8)
                 }
@@ -160,7 +160,7 @@ struct OnboardingFlowView: View {
                 Text(price).font(.system(size: 20, weight: .bold, design: .rounded))
             }
             .foregroundStyle(foreground).padding(.horizontal, 19).padding(.vertical, 18)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .pmSurface(RoundedRectangle(cornerRadius: 22, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(foreground.opacity(0.13), lineWidth: 1))
         }
         .buttonStyle(.plain)
@@ -330,13 +330,13 @@ struct OnboardingFlowView: View {
             } label: {
                 Text("ОК").font(.system(size: 17, weight: .semibold)).foregroundStyle(foreground)
                     .frame(maxWidth: .infinity).padding(.vertical, 13)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .pmSurface(Capsule())
                     .overlay(Capsule().stroke(foreground.opacity(0.18), lineWidth: 1))
             }
             .buttonStyle(.plain).padding(.top, 5)
         }
         .padding(24).frame(maxWidth: .infinity)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+        .pmSurface(RoundedRectangle(cornerRadius: 30, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(foreground.opacity(0.2), lineWidth: 1))
         .shadow(color: .black.opacity(0.2), radius: 35, y: 18)
     }
@@ -352,3 +352,4 @@ struct OnboardingFlowView: View {
         }
     }
 }
+
