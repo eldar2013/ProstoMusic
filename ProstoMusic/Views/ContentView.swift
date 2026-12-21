@@ -1,8 +1,14 @@
 import SwiftUI
+import PhotosUI
 
 struct ContentView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("liquidGlassEnabled") private var liquidGlassEnabled = true
+    @AppStorage("profileName") private var profileName = "Мой профиль"
+    @State private var profileImageData = UserDefaults.standard.data(forKey: "profileImageData")
+    @State private var selectedProfilePhoto: PhotosPickerItem?
+    @State private var showingProfileActions = false
+    @State private var showingProfileEditor = false
     @State private var selectedProfileLibrary = 0
     @State private var tracks: [Track] = []
     @State private var searchResults: [Track] = []
@@ -255,30 +261,13 @@ struct ContentView: View {
     private var profileView: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 14) {
-                Image(systemName: "person.crop.circle.fill").font(.system(size: 58)).foregroundStyle(accent)
+                profileAvatar(size: 58)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Мой профиль").font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.primary)
+                    Text(profileName).font(.system(size: 27, weight: .bold, design: .rounded)).foregroundStyle(.primary).lineLimit(1)
                     Text("ProstoMusic").font(.subheadline).foregroundStyle(.primary.opacity(0.55))
                 }
                 Spacer()
-                Menu {
-                    Button {
-                        showingPlaylistActions = true
-                    } label: {
-                        Label("Плей-лист", systemImage: "music.note.list")
-                    }
-                    Button {
-                        selectedFavoriteIDs.removeAll()
-                        isSelectingFavorites = true
-                    } label: {
-                        Label("Выбрать", systemImage: "checkmark.circle")
-                    }
-                    Button {
-                        downloadAllFavorites()
-                    } label: {
-                        Label("Скачать", systemImage: "arrow.down.circle")
-                    }
-                } label: {
+                Button { showingProfileActions = true } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.primary)
@@ -286,7 +275,35 @@ struct ContentView: View {
                         .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle())
                         .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8))
                 }
+                .buttonStyle(.plain)
                 .accessibilityLabel("Действия профиля")
+                .popover(isPresented: $showingProfileActions, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        profileAction("Изменить", icon: "pencil") {
+                            showingProfileActions = false
+                            showingProfileEditor = true
+                        }
+                        profileAction("Плей-лист", icon: "music.note.list") {
+                            showingProfileActions = false
+                            showingPlaylistActions = true
+                        }
+                        profileAction("Выбрать", icon: "checkmark.circle") {
+                            showingProfileActions = false
+                            selectedFavoriteIDs.removeAll()
+                            isSelectingFavorites = true
+                        }
+                        profileAction("Скачать", icon: "arrow.down.circle") {
+                            showingProfileActions = false
+                            downloadAllFavorites()
+                        }
+                    }
+                    .padding(8)
+                    .frame(minWidth: 190)
+                    .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)))
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(.primary.opacity(0.14), lineWidth: 0.8))
+                    .presentationCompactAdaptation(.popover)
+                }
             }
             HStack {
                 Label("\(favorites.count) избранных", systemImage: "heart.fill").foregroundStyle(accent)
