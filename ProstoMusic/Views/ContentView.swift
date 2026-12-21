@@ -149,10 +149,6 @@ struct ContentView: View {
                         Text("ProstoMusic").font(.system(size: 14, weight: .bold, design: .rounded)).tracking(1.4).foregroundStyle(.primary.opacity(0.55))
                         Text("Твоя музыка.").font(.system(size: 29, weight: .bold, design: .rounded)).foregroundStyle(.primary)
                     }
-                    Spacer()
-                    Button { selectedTab = 1 } label: {
-                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).foregroundStyle(.primary).frame(width: 46, height: 46).background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle()).overlay(Circle().stroke(.primary.opacity(0.2)))
-                    }
                 }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 24)
                 if tracks.isEmpty {
                     VStack(spacing: 10) {
@@ -277,55 +273,6 @@ struct ContentView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Действия профиля")
-                .popover(isPresented: $showingProfileActions, arrowEdge: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        profileAction("Изменить", icon: "pencil") {
-                            showingProfileActions = false
-                            showingProfileEditor = true
-                        }
-                        profileAction("Плей-лист", icon: "music.note.list") {
-                            showingProfileActions = false
-                            showingPlaylistActions = true
-                        }
-                        profileAction(isSelectingFavorites ? "Отменить выбор" : "Выбрать", icon: isSelectingFavorites ? "xmark.circle" : "checkmark.circle") {
-                            showingProfileActions = false
-                            if isSelectingFavorites {
-                                isSelectingFavorites = false
-                                selectedFavoriteIDs.removeAll()
-                            } else {
-                                selectedFavoriteIDs.removeAll()
-                                isSelectingFavorites = true
-                            }
-                        }
-                        profileAction("Скачать", icon: "arrow.down.circle") {
-                            showingProfileActions = false
-                            downloadAllFavorites()
-                        }
-                    }
-                    .padding(8)
-                    .frame(minWidth: 190)
-                    .background {
-                        if liquidGlassEnabled {
-                            #if compiler(>=6.2)
-                            if #available(iOS 26.0, *) {
-                                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                    .fill(.clear)
-                                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                            } else {
-                                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.ultraThinMaterial)
-                            }
-                            #else
-                            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.ultraThinMaterial)
-                            #endif
-                        } else {
-                            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                .fill(Color(uiColor: .secondarySystemBackground))
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(.primary.opacity(0.14), lineWidth: 0.8))
-                    .presentationCompactAdaptation(.popover)
-                }
             }
             HStack {
                 Label("\(favorites.count) избранных", systemImage: "heart.fill").foregroundStyle(accent)
@@ -460,6 +407,69 @@ struct ContentView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 22).padding(.top, 22)
+        .overlay(alignment: .topTrailing) {
+            if showingProfileActions {
+                ZStack(alignment: .topTrailing) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { showingProfileActions = false }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        profileAction("Изменить", icon: "pencil") {
+                            showingProfileActions = false
+                            showingProfileEditor = true
+                        }
+                        profileAction("Плей-лист", icon: "music.note.list") {
+                            showingProfileActions = false
+                            showingPlaylistActions = true
+                        }
+                        profileAction(isSelectingFavorites ? "Отменить выбор" : "Выбрать", icon: isSelectingFavorites ? "xmark.circle" : "checkmark.circle") {
+                            showingProfileActions = false
+                            if isSelectingFavorites {
+                                isSelectingFavorites = false
+                                selectedFavoriteIDs.removeAll()
+                            } else {
+                                selectedFavoriteIDs.removeAll()
+                                isSelectingFavorites = true
+                            }
+                        }
+                        profileAction("Скачать", icon: "arrow.down.circle") {
+                            showingProfileActions = false
+                            downloadAllFavorites()
+                        }
+                    }
+                    .padding(8)
+                    .frame(width: 210)
+                    .background {
+                        if liquidGlassEnabled {
+                            #if compiler(>=6.2)
+                            if #available(iOS 26.0, *) {
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .fill(.clear)
+                                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            } else {
+                                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                    .fill(.ultraThinMaterial)
+                            }
+                            #else
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(.ultraThinMaterial)
+                            #endif
+                        } else {
+                            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                                .fill(Color(uiColor: .secondarySystemBackground))
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.primary.opacity(0.16), lineWidth: 0.8))
+                    .shadow(color: .black.opacity(liquidGlassEnabled ? 0.10 : 0.16), radius: 16, y: 7)
+                    .padding(.top, 58)
+                    .padding(.trailing, 2)
+                    .zIndex(1)
+                }
+                .zIndex(10)
+            }
+        }
         .confirmationDialog("Плей-лист", isPresented: $showingPlaylistActions, titleVisibility: .visible) {
             Button("Экспорт .pmpls") { isExportingFavorites = true }
             Button("Импорт .pmpls") { isImportingFavorites = true }
