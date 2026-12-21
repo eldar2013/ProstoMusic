@@ -367,7 +367,12 @@ struct ContentView: View {
         }
         .padding(.horizontal, 22).padding(.top, 22)
         .overlay(alignment: .topTrailing) { if showingProfileActions && !glass { profileActions } }
-        .overlay { if showingPlaylistActions { playlistActionsOverlay } }
+        .overlay { if showingPlaylistActions && !glass { playlistActionsOverlay } }
+        .confirmationDialog("Плей-лист", isPresented: Binding(get: { showingPlaylistActions && glass }, set: { showingPlaylistActions = $0 }), titleVisibility: .visible) {
+            Button("Экспорт .pmpls") { isExportingFavorites = true }
+            Button("Импорт .pmpls") { isImportingFavorites = true }
+            Button("Отмена", role: .cancel) {}
+        }
         .sheet(isPresented: $showingProfileEditor) {
             profileEditor.pmSheet(glass).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
@@ -426,12 +431,12 @@ struct ContentView: View {
             .padding(20)
             .frame(maxWidth: 310)
             .background(
-                glass ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(Color(uiColor: .systemBackground)),
+                Color(uiColor: .systemBackground),
                 in: RoundedRectangle(cornerRadius: 24, style: .continuous)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .stroke(.primary.opacity(glass ? 0.16 : 0.10), lineWidth: 0.8)
+                    .stroke(.primary.opacity(0.10), lineWidth: 0.8)
             }
             .shadow(color: .black.opacity(0.22), radius: 24, y: 10)
         }
