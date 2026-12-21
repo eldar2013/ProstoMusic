@@ -6,68 +6,84 @@ struct GlassTabItem: Identifiable, Hashable {
     let icon: String
 }
 
+/// Custom bar only for older systems or when transparent UI is disabled.
 struct GlassTabBar: View {
     @Binding var selection: Int
     let items: [GlassTabItem]
     var useGlass = true
     @Environment(\.accessibilityReduceTransparency) private var opaque
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.colorScheme) private var scheme
     @GestureState private var finger: CGFloat? = nil
+    private var glass: Bool { useGlass && !opaque }
+    private var accent: Color { scheme == .dark ? .orange : Color(red: 0.70, green: 0.29, blue: 0.02) }
 
     var body: some View {
         GeometryReader { geo in
             if !items.isEmpty && geo.size.width > 10 {
-                let cell = (geo.size.width - 10) / CGFloat(items.count)
-                let start = items.firstIndex { $0.id == selection } ?? 0
-                let x = min(max((finger ?? (CGFloat(start) + 0.5) * cell) - cell / 2, 0), CGFloat(items.count - 1) * cell)
-                let active = min(items.count - 1, Int((x / cell).rounded()))
-                HStack(spacing: 0) {
-                    ForEach(items) { item in
-                        VStack(spacing: 3) {
-                            Image(systemName: item.icon).font(.system(size: 23, weight: .semibold)).frame(height: 27)
-                            Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-                        }
-                        .foregroundStyle(item.id == items[active].id ? Color.orange : Color.primary)
-                        .frame(width: cell, height: 56)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(item.title)
-                        .accessibilityAddTraits(item.id == selection ? [.isButton, .isSelected] : .isButton)
-                        .accessibilityAction { selection = item.id }
-                    }
-                }
-                .background(alignment: .leading) {
-                    Capsule().fill(Color.primary.opacity(0.11)).frame(width: cell, height: 56)
-                        .offset(x: x).animation(reduced || finger != nil ? nil : .spring(duration: 0.26), value: x)
-                }
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).updating($finger) { value, state, _ in
-                    state = value.location.x
-                }.onEnded { value in
-                    selection = items[max(0, min(items.count - 1, Int(value.location.x / cell)))].id
-                })
-                .sensoryFeedback(.selection, trigger: active)
-                .padding(5)
-                .modifier(BarSurface(enabled: useGlass && !opaque))
+                row(width: geo.size.width)
             }
         }.frame(height: 66)
     }
-}
 
-private struct BarSurface: ViewModifier {
-    let enabled: Bool
-    func body(content: Content) -> some View {
-        if enabled {
-            #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                content.glassEffect(.regular.interactive(), in: Capsule())
+    private func row(width: CGFloat) -> some View {
+        let cell = (width - 10) / CGFloat(items.count)
+        let chosen = items.firstIndex { $0.id == selection } ?? 0
+        let first = 5 + cell / 2
+        let x = min(max(first, finger ?? (first + CGFloat(chosen) * cell)), width - first)
+        let index = min(items.count - 1, max(0, Int((x - 5) / cell)))
+        let lifted = glass && !reduced && finger != nil
+        return ZStack {
+            if glass {
+                Capsule().fill(.ultraThinMaterial)
+                    .overlay(Capsule().strokeBorder(.primary.opacity(0.16), lineWidth: 0.8))
             } else {
-                content.background(.ultraThinMaterial, in: Capsule())
+                Capsule().fill(Color(uiColor: .secondarySystemBackground))
+                    .overlay(Capsule().strokeBorder(.primary.opacity(0.12), lineWidth: 1))
             }
-            #else
-            content.background(.ultraThinMaterial, in: Capsule())
-            #endif
-        } else {
-            content.background(Color(uiColor: .secondarySystemBackground), in: Capsule())
+            Capsule().fill(accent.opacity(glass ? 0.16 : 0.12))
+                .background {
+                    if glass { Capsule().fill(.thinMaterial) }
+                }
+                .overlay {
+                    if glass {
+                        Capsule().strokeBorder(LinearGradient(colors: [.white.opacity(0.82), .white.opacity(0.1), .white.opacity(0.52)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1)
+                    }
+                }
+                .frame(width: cell + (lifted ? 12 : 0), height: lifted ? 70 : 56)
+                .shadow(color: .black.opacity(glass ? 0.13 : 0), radius: 5, y: 2)
+                .position(x: x, y: 33)
+                .animation(reduced || finger != nil ? nil : .spring(duration: 0.24), value: x)
+            HStack(spacing: 0) {
+                ForEach(items) { item in
+                    let active = item.id == items[index].id
+                    VStack(spacing: 3) {
+                        Image(systemName: item.icon).font(.system(size: 22, weight: .semibold)).frame(height: 26)
+                        Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.65)
+                    }
+                    .foregroundStyle(active ? accent : Color.primary)
+                    .scaleEffect(lifted && active ? 1.09 : 1)
+                    .frame(width: cell, height: 56)
+                }
+            }
+        }
+        .frame(width: width, height: 66)
+        .contentShape(Capsule())
+        .gesture(DragGesture(minimumDistance: 0).updating($finger) { value, state, _ in
+            state = value.location.x
+        }.onEnded { value in
+            let i = min(items.count - 1, max(0, Int((value.location.x - 5) / cell)))
+            selection = items[i].id
+        })
+        .sensoryFeedback(.selection, trigger: index)
+        .accessibilityRepresentation {
+            HStack {
+                ForEach(items) { item in
+                    Button(item.title) { selection = item.id }
+                        .accessibilityAddTraits(item.id == selection ? .isSelected : [])
+                }
+            }
         }
     }
 }
+
