@@ -411,6 +411,19 @@ struct ContentView: View {
             Button("Импорт .pmpls") { isImportingFavorites = true }
             Button("Отмена", role: .cancel) {}
         }
+        .sheet(isPresented: $showingProfileEditor) {
+            profileEditor
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+        }
+        .onChange(of: selectedProfilePhoto) { _, item in
+            Task {
+                guard let data = try? await item?.loadTransferable(type: Data.self),
+                      UIImage(data: data) != nil else { return }
+                profileImageData = data
+                UserDefaults.standard.set(data, forKey: "profileImageData")
+            }
+        }
     }
 
     private func profileLibraryButton(title: String, icon: String, index: Int) -> some View {
@@ -455,69 +468,71 @@ struct ContentView: View {
             .padding(14)
             .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.055)), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.14), lineWidth: 0.8))
-            Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.primary)
-            if let downloadError { Text(downloadError).font(.footnote).foregroundStyle(.orange) }
-            Text("Песни хранятся на устройстве и доступны без интернета.")
-                .font(.footnote).foregroundStyle(.primary.opacity(0.55))
-            if downloadedLibrary.isEmpty && activeDownloads.isEmpty {
-                VStack(spacing: 10) {
-                    Image(systemName: "arrow.down.circle").font(.system(size: 36)).foregroundStyle(.primary.opacity(0.4))
-                    Text("Пока нет скачанных песен").font(.headline).foregroundStyle(.primary)
-                    Text("Нажми кнопку загрузки слева от песни в каталоге.")
-                        .font(.footnote).foregroundStyle(.primary.opacity(0.55)).multilineTextAlignment(.center)
-                }.frame(maxWidth: .infinity).padding(.top, 30)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(activeDownloads.values.sorted { $0.title < $1.title }) { track in
-                            let progress = downloadProgress[track.id] ?? 0
-                            HStack(spacing: 12) {
-                                TrackArtwork(track: track).frame(width: 54, height: 54)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                VStack(alignment: .leading, spacing: 8) {
-                                    Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                                    HStack {
-                                        Text("Загрузка").font(.caption).foregroundStyle(.primary.opacity(0.55))
-                                        Spacer()
-                                        Text("\(Int(progress * 100))%")
-                                            .font(.system(.caption, design: .rounded).weight(.bold).monospacedDigit())
-                                            .foregroundStyle(.primary)
-                                    }
-                                    ProgressView(value: progress).tint(accent)
-                                    Button(role: .destructive) {
-                                        cancelDownload(track)
-                                    } label: {
-                                        Text("Отменить")
-                                            .font(.caption.weight(.semibold))
-                                            .frame(maxWidth: .infinity)
-                                            .padding(.vertical, 8)
-                                            .background(.red.opacity(0.13), in: Capsule())
-                                            .overlay(Capsule().stroke(.red.opacity(0.3), lineWidth: 0.8))
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-                            }.padding(12).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
-                        }
-                        ForEach(downloadedLibrary) { track in
-                            HStack(spacing: 12) {
-                                TrackArtwork(track: track).frame(width: 54, height: 54)
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                                Button { playDownloadedTrack(track) } label: {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                                        Text(track.artist).font(.caption).foregroundStyle(.primary.opacity(0.55)).lineLimit(1)
-                                    }.frame(maxWidth: .infinity, alignment: .leading)
-                                }.buttonStyle(.plain)
-                                Button { removeDownload(track) } label: {
-                                    Image(systemName: "trash").foregroundStyle(.red.opacity(0.85)).frame(width: 40, height: 44)
-                                }.buttonStyle(.plain).accessibilityLabel("Удалить скачанную песню")
-                            }.padding(10).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
-                        }
-                    }
-                }
-            }
             Spacer(minLength: 0)
         }.padding(.horizontal, 22).padding(.top, 22)
+    }
+
+    private var profileEditor: some View {
+        NavigationStack {
+            VStack(spacing: 22) {
+                profileAvatar(size: 112)
+                PhotosPicker(selection: $selectedProfilePhoto, matching: .images, photoLibrary: .shared()) {
+                    Label("Выбрать фото", systemImage: "photo")
+                        .font(.headline)
+                        .foregroundStyle(accent)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 11)
+                        .background(Color.primary.opacity(0.07), in: Capsule())
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Имя профиля").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    TextField("Введите имя", text: $profileName)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .padding(14)
+                        .background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(24)
+            .navigationTitle("Изменить профиль")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Готово") { showingProfileEditor = false }.foregroundStyle(accent)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func profileAvatar(size: CGFloat) -> some View {
+        if let data = profileImageData, let image = UIImage(data: data) {
+            Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .overlay(Circle().stroke(.primary.opacity(0.16), lineWidth: 0.8))
+        } else {
+            Image(systemName: "person.crop.circle.fill")
+                .font(.system(size: size))
+                .foregroundStyle(accent)
+                .frame(width: size, height: size)
+        }
+    }
+
+    private func profileAction(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 11)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func trackRow(_ track: Track, queue: [Track]? = nil, sourceCount: Int = 1) -> some View {
