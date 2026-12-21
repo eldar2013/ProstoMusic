@@ -367,11 +367,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 22).padding(.top, 22)
         .overlay(alignment: .topTrailing) { if showingProfileActions && !glass { profileActions } }
-        .confirmationDialog("Плей-лист", isPresented: $showingPlaylistActions, titleVisibility: .visible) {
-            Button("Экспорт .pmpls") { isExportingFavorites = true }
-            Button("Импорт .pmpls") { isImportingFavorites = true }
-            Button("Отмена", role: .cancel) {}
-        }.presentationBackground(glass ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(Color(uiColor: .systemBackground)))
+        .overlay { if showingPlaylistActions { playlistActionsOverlay } }
         .sheet(isPresented: $showingProfileEditor) {
             profileEditor.pmSheet(glass).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
@@ -383,6 +379,66 @@ struct ContentView: View {
             }
         }
     }
+    private var playlistActionsOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.28).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture { showingPlaylistActions = false }
+
+            VStack(spacing: 12) {
+                Text("Плей-лист")
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+
+                Button {
+                    showingPlaylistActions = false
+                    Task { @MainActor in
+                        await Task.yield()
+                        isExportingFavorites = true
+                    }
+                } label: {
+                    Label("Экспорт .pmpls", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .pmSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    showingPlaylistActions = false
+                    Task { @MainActor in
+                        await Task.yield()
+                        isImportingFavorites = true
+                    }
+                } label: {
+                    Label("Импорт .pmpls", systemImage: "square.and.arrow.down")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .pmSurface(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Button("Отмена") { showingPlaylistActions = false }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 2)
+            }
+            .padding(20)
+            .frame(maxWidth: 310)
+            .background(
+                glass ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(Color(uiColor: .systemBackground)),
+                in: RoundedRectangle(cornerRadius: 24, style: .continuous)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 24, style: .continuous)
+                    .stroke(.primary.opacity(glass ? 0.16 : 0.10), lineWidth: 0.8)
+            }
+            .shadow(color: .black.opacity(0.22), radius: 24, y: 10)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .zIndex(20)
+    }
+
     private var profileActions: some View {
         ZStack(alignment: .topTrailing) {
             Color.clear.contentShape(Rectangle()).onTapGesture { showingProfileActions = false }
