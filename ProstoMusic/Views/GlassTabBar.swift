@@ -17,7 +17,6 @@ struct GlassTabBar: View {
     private let accent = Color(red: 1, green: 0.65, blue: 0.25)
     private let height: CGFloat = 66
     private let inset: CGFloat = 5
-    private let margin: CGFloat = 16
 
     var body: some View {
         GeometryReader { geo in
@@ -36,21 +35,30 @@ struct GlassTabBar: View {
         let down = finger != nil
         let lensW = cell + 16
         let lensH = min(height + 8, lensW)
-        let bend = down && useGlass && !reduceMotion && !opaque
         let index = min(items.count - 1, max(0, Int((x - inset) / cell)))
         return ZStack {
             base
-            Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
-                .frame(width: cell, height: height - 2 * inset)
-                .position(x: resting, y: height / 2)
-                .opacity(down ? 0 : 1)
-                .animation(reduceMotion ? nil : .spring(duration: 0.27), value: selection)
-            if down {
-                Capsule().fill(opaque ? Color(white: 0.31) : Color.primary.opacity(0.16))
-                    .frame(width: lensW, height: lensH)
-                    .shadow(color: .black.opacity(0.28), radius: 4, y: 2)
-                    .position(x: x, y: height / 2)
+            Group {
+                if useGlass && !opaque {
+                    #if compiler(>=6.2)
+                    if #available(iOS 26.0, *) {
+                        Capsule()
+                            .fill(.clear)
+                            .glassEffect(.regular.interactive(), in: Capsule())
+                    } else {
+                        Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
+                    }
+                    #else
+                    Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
+                    #endif
+                } else {
+                    Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
+                }
             }
+            .frame(width: down ? lensW : cell, height: down ? lensH : height - 2 * inset)
+            .position(x: down ? x : resting, y: height / 2)
+            .animation(reduceMotion ? nil : .spring(duration: 0.27), value: selection)
+            .animation(reduceMotion ? nil : .spring(duration: 0.18), value: down)
             // Only rasterize SwiftUI glyphs, never the system material.
             HStack(spacing: 0) {
                 ForEach(items) { item in
@@ -60,25 +68,12 @@ struct GlassTabBar: View {
                         Text(item.title).font(.system(size: 11, weight: .semibold))
                             .lineLimit(1).minimumScaleFactor(0.72)
                     }
-                    .foregroundStyle(item.id == (down ? items[index].id : selection) && !bend ? accent : Color.primary)
+                    .foregroundStyle(item.id == (down ? items[index].id : selection) ? accent : Color.primary)
                     .frame(width: cell, height: height)
                 }
             }
             .frame(width: width, height: height)
-            .padding(margin)
-            .layerEffect(ShaderLibrary.pmLens(
-                .float2(Float(x + margin), Float(height / 2 + margin)),
-                .float2(Float(lensW / 2), Float(lensH / 2)),
-                .float(0.17), .float(0.42), .float(1.15)),
-                maxSampleOffset: CGSize(width: 40, height: 40), isEnabled: bend)
             .frame(width: width, height: height)
-            if down {
-                Capsule().strokeBorder(AngularGradient(colors: [.yellow, .mint, .orange, .white.opacity(0.25), .pink, .purple, .cyan, .yellow], center: .center), lineWidth: 1.5)
-                    .overlay(Capsule().strokeBorder(.primary.opacity(0.28), lineWidth: 0.6))
-                    .overlay(Capsule().stroke(.black.opacity(0.55), lineWidth: 0.8).padding(-0.7))
-                    .frame(width: lensW, height: lensH)
-                    .position(x: x, y: height / 2)
-            }
         }
         .frame(width: width, height: height)
         .contentShape(Capsule())
