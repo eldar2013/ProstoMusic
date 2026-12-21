@@ -304,12 +304,26 @@ struct ContentView: View {
                     }
                     .padding(8)
                     .frame(minWidth: 190)
-                    .background(.clear)
+                    .background {
+                        if liquidGlassEnabled {
+                            #if compiler(>=6.2)
+                            if #available(iOS 26.0, *) {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .fill(.clear)
+                                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            } else {
+                                RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.ultraThinMaterial)
+                            }
+                            #else
+                            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(.ultraThinMaterial)
+                            #endif
+                        } else {
+                            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                .fill(Color(uiColor: .secondarySystemBackground))
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(.primary.opacity(0.14), lineWidth: 0.8))
-                    .presentationBackground(liquidGlassEnabled
-                        ? AnyShapeStyle(.ultraThinMaterial)
-                        : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)))
                     .presentationCompactAdaptation(.popover)
                 }
             }
@@ -382,55 +396,63 @@ struct ContentView: View {
                     }
                 }
             } else {
-                if downloadedLibrary.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "arrow.down.circle").font(.system(size: 34)).foregroundStyle(.primary.opacity(0.4))
-                        Text("Пока нет скачанных песен").font(.headline).foregroundStyle(.primary)
-                        Text("Скачанные песни появятся здесь и будут доступны без интернета.")
-                            .font(.footnote).foregroundStyle(.primary.opacity(0.55)).multilineTextAlignment(.center)
-                    }.frame(maxWidth: .infinity).padding(.top, 35)
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 10) {
-                            if !activeDownloads.isEmpty {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Text("Загрузка").font(.headline).foregroundStyle(.primary)
-                                    ForEach(activeDownloads.values.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }) { track in
-                                        VStack(alignment: .leading, spacing: 7) {
-                                            HStack(spacing: 8) {
-                                                Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                                Spacer(minLength: 4)
-                                                Text("\(Int((downloadProgress[track.id] ?? 0) * 100))%")
+                ScrollView {
+                    LazyVStack(spacing: 10) {
+                        if !activeDownloads.isEmpty {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text("Загрузка").font(.headline).foregroundStyle(.primary)
+                                ForEach(activeDownloads.values.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }) { track in
+                                    let progress = downloadProgress[track.id] ?? 0
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        HStack(spacing: 8) {
+                                            Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                            Spacer(minLength: 4)
+                                            if progress > 0 {
+                                                Text("\(Int(progress * 100))%")
                                                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                                                Button { cancelDownload(track) } label: {
-                                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
-                                                }
-                                                .buttonStyle(.plain)
-                                                .accessibilityLabel("Отменить загрузку")
+                                            } else {
+                                                Text("Подготовка…").font(.caption).foregroundStyle(.secondary)
                                             }
-                                            ProgressView(value: downloadProgress[track.id] ?? 0)
-                                                .tint(accent)
+                                            Button { cancelDownload(track) } label: {
+                                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                            }
+                                            .buttonStyle(.plain)
+                                            .accessibilityLabel("Отменить загрузку")
                                         }
-                                        .padding(12)
-                                        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 13))
+                                        if progress > 0 {
+                                            ProgressView(value: progress).tint(accent)
+                                        } else {
+                                            ProgressView().progressViewStyle(.linear).tint(accent)
+                                        }
                                     }
+                                    .padding(12)
+                                    .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 13))
                                 }
                             }
-                            ForEach(downloadedLibrary) { track in
-                                HStack(spacing: 10) {
-                                    TrackArtwork(track: track).frame(width: 54, height: 54)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                                    Button { playDownloadedTrack(track) } label: {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
-                                            Text(track.artist).font(.caption).foregroundStyle(.primary.opacity(0.55)).lineLimit(1)
-                                        }.frame(maxWidth: .infinity, alignment: .leading)
-                                    }.buttonStyle(.plain)
-                                    Button { removeDownload(track) } label: {
-                                        Image(systemName: "trash").foregroundStyle(.red.opacity(0.85)).frame(width: 40, height: 44)
-                                    }.buttonStyle(.plain).accessibilityLabel("Удалить скачанную песню")
-                                }.padding(10).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
-                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if downloadedLibrary.isEmpty && activeDownloads.isEmpty {
+                            VStack(spacing: 10) {
+                                Image(systemName: "arrow.down.circle").font(.system(size: 34)).foregroundStyle(.primary.opacity(0.4))
+                                Text("Пока нет скачанных песен").font(.headline).foregroundStyle(.primary)
+                                Text("Скачанные песни появятся здесь и будут доступны без интернета.")
+                                    .font(.footnote).foregroundStyle(.primary.opacity(0.55)).multilineTextAlignment(.center)
+                            }.frame(maxWidth: .infinity).padding(.top, 35)
+                        }
+                        ForEach(downloadedLibrary) { track in
+                            HStack(spacing: 10) {
+                                TrackArtwork(track: track).frame(width: 54, height: 54)
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                Button { playDownloadedTrack(track) } label: {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(track.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                                        Text(track.artist).font(.caption).foregroundStyle(.primary.opacity(0.55)).lineLimit(1)
+                                    }.frame(maxWidth: .infinity, alignment: .leading)
+                                }.buttonStyle(.plain)
+                                Button { removeDownload(track) } label: {
+                                    Image(systemName: "trash").foregroundStyle(.red.opacity(0.85)).frame(width: 40, height: 44)
+                                }.buttonStyle(.plain).accessibilityLabel("Удалить скачанную песню")
+                            }.padding(10).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
                         }
                     }
                 }
