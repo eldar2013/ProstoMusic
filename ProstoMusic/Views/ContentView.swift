@@ -3,8 +3,6 @@ import SwiftUI
 struct ContentView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("liquidGlassEnabled") private var liquidGlassEnabled = true
-    @AppStorage("liquidGlassApplied") private var activeLiquidGlassEnabled = true
-    @State private var showingRestartInstructions = false
     @State private var selectedProfileLibrary = 0
     @State private var tracks: [Track] = []
     @State private var searchResults: [Track] = []
@@ -89,11 +87,11 @@ struct ContentView: View {
                             if audioPlayer.isBuffering { ProgressView().tint(.primary).scaleEffect(0.8) }
                             else { Image(systemName: audioPlayer.isPlaying ? "waveform" : "play.fill").font(.system(size: 12, weight: .bold)).foregroundStyle(.primary) }
                         }.padding(6).padding(.trailing, 5)
-                            .background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Capsule())
+                            .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Capsule())
                             .overlay(Capsule().stroke(.primary.opacity(0.22), lineWidth: 0.8))
                     }.buttonStyle(.plain).padding(.trailing, 26)
                 }
-                GlassTabBar(selection: $selectedTab, items: tabs, useGlass: activeLiquidGlassEnabled).padding(.horizontal, 26)
+                GlassTabBar(selection: $selectedTab, items: tabs, useGlass: liquidGlassEnabled).padding(.horizontal, 26)
             }.padding(.bottom, 8)
             }
         }
@@ -106,7 +104,7 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showingPlayer) {
             if let selectedTrack {
-                PlayerView(track: selectedTrack, queue: downloadedLibrary + tracks, sourceTracks: allKnownTracks + downloadedLibrary, audioPlayer: audioPlayer, useGlass: activeLiquidGlassEnabled,
+                PlayerView(track: selectedTrack, queue: downloadedLibrary + tracks, sourceTracks: allKnownTracks + downloadedLibrary, audioPlayer: audioPlayer, useGlass: liquidGlassEnabled,
                            onDownload: downloadTrack, onFavorite: toggleFavorite,
                            isDownloaded: downloadedLibrary.contains(where: { $0.id == selectedTrack.id }),
                            isDownloading: activeDownloads[selectedTrack.id] != nil,
@@ -147,7 +145,7 @@ struct ContentView: View {
                     }
                     Spacer()
                     Button { selectedTab = 1 } label: {
-                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).foregroundStyle(.primary).frame(width: 46, height: 46).background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle()).overlay(Circle().stroke(.primary.opacity(0.2)))
+                        Image(systemName: "magnifyingglass").font(.system(size: 19, weight: .semibold)).foregroundStyle(.primary).frame(width: 46, height: 46).background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle()).overlay(Circle().stroke(.primary.opacity(0.2)))
                     }
                 }.padding(.horizontal, 24).padding(.top, 18).padding(.bottom, 24)
                 if tracks.isEmpty {
@@ -171,7 +169,7 @@ struct ContentView: View {
                     Button {
                         if let random = catalog.randomTrack(from: tracks) { openTrack(random, from: tracks, shuffle: true) }
                     } label: {
-                        Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.primary).frame(width: 56, height: 56).background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle()).overlay(Circle().stroke(.primary.opacity(0.3)))
+                        Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.primary).frame(width: 56, height: 56).background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle()).overlay(Circle().stroke(.primary.opacity(0.3)))
                     }.buttonStyle(.plain)
                     Spacer()
                 }.padding(.horizontal, 24).padding(.bottom, max(proxy.safeAreaInsets.bottom == 0 ? 20 : 12, 12))
@@ -285,7 +283,7 @@ struct ContentView: View {
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.primary)
                         .frame(width: 44, height: 44)
-                        .background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle())
+                        .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle())
                         .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8))
                 }
                 .accessibilityLabel("Действия профиля")
@@ -411,7 +409,7 @@ struct ContentView: View {
             .foregroundStyle(selected ? accent : Color.primary)
             .frame(maxWidth: .infinity, minHeight: 82)
             .background {
-                if activeLiquidGlassEnabled {
+                if liquidGlassEnabled {
                     RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.ultraThinMaterial)
                 } else {
                     RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.primary.opacity(selected ? 0.11 : 0.055))
@@ -438,32 +436,8 @@ struct ContentView: View {
                 Toggle("Liquid Glass", isOn: $liquidGlassEnabled).labelsHidden().tint(accent)
             }
             .padding(14)
-            .background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.055)), in: RoundedRectangle(cornerRadius: 16))
+            .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.055)), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.14), lineWidth: 0.8))
-            if liquidGlassEnabled != activeLiquidGlassEnabled {
-                HStack(spacing: 12) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Label("Нужен перезапуск", systemImage: "arrow.clockwise")
-                            .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
-                        Text("Закрой ProstoMusic через переключатель приложений и открой снова. Тогда новое оформление применится ко всему приложению.")
-                            .font(.caption).foregroundStyle(.primary.opacity(0.65))
-                    }
-                    Spacer(minLength: 4)
-                    Button("Перезапустить") { showingRestartInstructions = true }
-                        .font(.caption.weight(.bold)).foregroundStyle(.primary)
-                        .padding(.horizontal, 12).padding(.vertical, 9)
-                        .background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.09)), in: Capsule())
-                        .overlay(Capsule().stroke(.primary.opacity(0.18), lineWidth: 0.8))
-                }
-                .padding(13)
-                .background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.055)), in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(accent.opacity(0.35), lineWidth: 0.9))
-                .alert("Перезапуск ProstoMusic", isPresented: $showingRestartInstructions) {
-                    Button("Понятно", role: .cancel) { }
-                } message: {
-                    Text("iOS не разрешает приложениям закрывать себя программно. Открой переключатель приложений, смахни ProstoMusic вверх, затем запусти его снова.")
-                }
-            }
             Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.primary)
             if let downloadError { Text(downloadError).font(.footnote).foregroundStyle(.orange) }
             Text("Песни хранятся на устройстве и доступны без интернета.")
@@ -563,13 +537,6 @@ struct ContentView: View {
             }.buttonStyle(.plain).accessibilityLabel(favorites.contains(track.id) ? "Убрать из избранного" : "Добавить в избранное")
         }
         .padding(10)
-        .background {
-            Button { openTrack(track, from: queue ?? [track]) } label: {
-                RoundedRectangle(cornerRadius: 16).fill(.primary.opacity(0.001))
-            }
-            .buttonStyle(.plain)
-            .accessibilityHidden(true)
-        }
         .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
     }
 
