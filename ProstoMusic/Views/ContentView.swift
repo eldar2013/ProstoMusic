@@ -371,7 +371,7 @@ struct ContentView: View {
             Button("Экспорт .pmpls") { isExportingFavorites = true }
             Button("Импорт .pmpls") { isImportingFavorites = true }
             Button("Отмена", role: .cancel) {}
-        }
+        }.presentationBackground(glass ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(Color(uiColor: .systemBackground)))
         .sheet(isPresented: $showingProfileEditor) {
             profileEditor.pmSheet(glass).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
