@@ -1,25 +1,5 @@
 import Foundation
 
-/// One immutable preference per catalog load, including concurrent requests.
-struct PMRegion: Equatable, Sendable {
-    static let tags = ["en-US", "en-GB", "ru-RU", "kk-KZ", "de-DE", "fr-FR",
-                       "tr-TR", "ja-JP", "ko-KR", "pt-BR", "uk-UA", "pl-PL"]
-    let tag: String?
-    init(tag: String? = nil) {
-        self.tag = tag.flatMap { Self.tags.contains($0) ? $0 : nil }
-    }
-    var country: String? { tag.map { String($0.suffix(2)) } }
-    static func title(_ tag: String) -> String {
-        let code = String(tag.suffix(2))
-        return Locale(identifier: "ru").localizedString(forRegionCode: code) ?? code
-    }
-    func apply(to request: inout URLRequest) {
-        guard let tag else { return }
-        request.setValue(tag, forHTTPHeaderField: "Accept-Language")
-        request.cachePolicy = .reloadIgnoringLocalCacheData
-    }
-}
-
 protocol MusicCatalogProviding {
     func featuredTracks() async throws -> [Track]
     func searchTracks(query: String) async throws -> [Track]
@@ -30,13 +10,11 @@ struct FreeMusicCatalog: MusicCatalogProviding {
     private let soundcloud: SoundCloudMusicCatalog
     private let audius: AudiusMusicCatalog
     private let archive: InternetArchiveMusicCatalog
-    private let region: PMRegion
 
-    init(region: PMRegion = PMRegion()) {
-        self.region = region
-        soundcloud = SoundCloudMusicCatalog(region: region)
-        audius = AudiusMusicCatalog(region: region)
-        archive = InternetArchiveMusicCatalog(region: region)
+    init() {
+        soundcloud = SoundCloudMusicCatalog()
+        audius = AudiusMusicCatalog()
+        archive = InternetArchiveMusicCatalog()
     }
 
     func featuredTracks() async throws -> [Track] {
@@ -46,12 +24,6 @@ struct FreeMusicCatalog: MusicCatalogProviding {
         let first = (await sc) ?? []
         let rest = Self.merge((await au) ?? [], (await ia) ?? [])
         try Task.checkCancellation()
-        // Preserve the order of region-ranked results when interleaving sources.
-        if region.country != nil {
-            var mix = rest.shuffled()
-            for (i, item) in first.enumerated() { mix.insert(item, at: min(i * 3, mix.count)) }
-            return Self.merge(mix)
-        }
         return Self.merge(first, rest).shuffled()
     }
 
@@ -92,8 +64,6 @@ enum MusicCatalogDownloadError: LocalizedError {
 
 struct AudiusMusicCatalog {
     private let apiRoot = URL(string: "https://api.audius.co/v1")!
-    let region: PMRegion
-    init(region: PMRegion = PMRegion()) { self.region = region }
 
     func featuredTracks() async throws -> [Track] {
         let window = ["day", "week", "month"].randomElement() ?? "week"
@@ -119,7 +89,6 @@ struct AudiusMusicCatalog {
         request.timeoutInterval = 12
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        region.apply(to: &request)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
@@ -171,8 +140,6 @@ struct AudiusMusicCatalog {
 struct InternetArchiveMusicCatalog: MusicCatalogProviding {
     private let baseURL = URL(string: "https://archive.org")!
     private let filter = "mediatype:audio AND (licenseurl:*creativecommons.org/publicdomain/zero/1.0* OR licenseurl:*creativecommons.org/licenses/by/4.0*)"
-    let region: PMRegion
-    init(region: PMRegion = PMRegion()) { self.region = region }
 
     func featuredTracks() async throws -> [Track] { try await fetchTracks(query: filter) }
     func searchTracks(query: String) async throws -> [Track] {
@@ -199,7 +166,6 @@ struct InternetArchiveMusicCatalog: MusicCatalogProviding {
         var request = URLRequest(url: target)
         request.timeoutInterval = 15
         request.cachePolicy = .returnCacheDataElseLoad
-        region.apply(to: &request)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
         let root = try JSONSerialization.jsonObject(with: data) as? [String: Any]
@@ -219,7 +185,6 @@ struct InternetArchiveMusicCatalog: MusicCatalogProviding {
         let metadataURL = baseURL.appendingPathComponent("metadata").appendingPathComponent(identifier)
         var request = URLRequest(url: metadataURL)
         request.timeoutInterval = 12
-        region.apply(to: &request)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -261,4 +226,5 @@ struct InternetArchiveMusicCatalog: MusicCatalogProviding {
         return nil
     }
 }
+
 
