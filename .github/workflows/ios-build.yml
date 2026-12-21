@@ -18,6 +18,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Select Xcode 26 and verify the iOS SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          selected="$(python3 - <<'PY'
+          from pathlib import Path
+          import re
+          candidates = [p for p in Path('/Applications').glob('Xcode_26*.app')
+                        if re.fullmatch(r'Xcode_26(?:\.\d+)*\.app', p.name)]
+          if not candidates:
+              raise SystemExit('No stable Xcode 26 on this runner')
+          print(max(candidates, key=lambda p: tuple(map(int, re.findall(r'\d+', p.name)))))
+          PY
+          )"
+          sudo xcode-select --switch "$selected/Contents/Developer"
+          echo "DEVELOPER_DIR=$selected/Contents/Developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$selected/Contents/Developer"
+          xcodebuild -version
+          xcrun swiftc --version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $sdk"
+          test "${sdk%%.*}" -ge 26
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
@@ -29,8 +52,6 @@ jobs:
           test -s "$ICON_SOURCE"
           cp "$ICON_SOURCE" "$ICON_TARGET"
           file "$ICON_TARGET"
-          # The supplied source artwork is 512x512. Upscale it to the
-          # 1024x1024 size required by the universal iOS app icon slot.
           sips -z 1024 1024 "$ICON_TARGET" >/dev/null
           WIDTH="$(sips -g pixelWidth "$ICON_TARGET" | awk '/pixelWidth/ {print $2}')"
           HEIGHT="$(sips -g pixelHeight "$ICON_TARGET" | awk '/pixelHeight/ {print $2}')"
@@ -76,3 +97,4 @@ jobs:
           path: ProstoMusic-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
