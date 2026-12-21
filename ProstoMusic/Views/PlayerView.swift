@@ -218,7 +218,13 @@ struct PlayerView: View {
                 .navigationTitle("Источники")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { showsSources = false }.foregroundStyle(.primary) } }
-            }
+                .toolbar(useGlass ? .visible : .hidden, for: .navigationBar)
+                .safeAreaInset(edge: .top) {
+                    if !useGlass {
+                        HStack { Text("Источники").bold(); Spacer(); Button("Готово") { showsSources = false }.buttonStyle(.plain) }.padding().background(Color(uiColor: .systemBackground))
+                    }
+                }
+            }.pmSheet(useGlass)
                     }
     }
 
@@ -384,7 +390,7 @@ private struct PlayerGlassCapsule: ViewModifier {
     func body(content: Content) -> some View {
         if !useGlass {
             content
-                .background(Color.primary.opacity(0.07), in: Capsule())
+                .background(Color(uiColor: .secondarySystemBackground), in: Capsule())
                 .overlay(Capsule().strokeBorder(.primary.opacity(0.2), lineWidth: 0.8))
         } else {
             #if compiler(>=6.2)
@@ -411,7 +417,7 @@ private struct PlayerGlassCircle: ViewModifier {
     func body(content: Content) -> some View {
         if !useGlass {
             content
-                .background(Color.primary.opacity(0.07), in: Circle())
+                .background(Color(uiColor: .secondarySystemBackground), in: Circle())
                 .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8))
         } else {
             #if compiler(>=6.2)
@@ -432,3 +438,4 @@ private struct PlayerGlassCircle: ViewModifier {
 #Preview {
     Text("Player preview requires an audio track")
 }
+
