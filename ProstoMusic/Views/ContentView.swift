@@ -3,7 +3,8 @@ import SwiftUI
 struct ContentView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("liquidGlassEnabled") private var liquidGlassEnabled = true
-    @State private var activeLiquidGlassEnabled = UserDefaults.standard.object(forKey: "liquidGlassEnabled") as? Bool ?? true
+    @AppStorage("liquidGlassApplied") private var activeLiquidGlassEnabled = true
+    @State private var showingRestartInstructions = false
     @State private var selectedProfileLibrary = 0
     @State private var tracks: [Track] = []
     @State private var searchResults: [Track] = []
@@ -440,9 +441,28 @@ struct ContentView: View {
             .background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.055)), in: RoundedRectangle(cornerRadius: 16))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.14), lineWidth: 0.8))
             if liquidGlassEnabled != activeLiquidGlassEnabled {
-                Label("Изменения вступят в силу после полного перезапуска приложения.", systemImage: "arrow.clockwise")
-                    .font(.footnote.weight(.medium)).foregroundStyle(accent)
-                    .padding(.horizontal, 4)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Label("Нужен перезапуск", systemImage: "arrow.clockwise")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(accent)
+                        Text("Закрой ProstoMusic через переключатель приложений и открой снова. Тогда новое оформление применится ко всему приложению.")
+                            .font(.caption).foregroundStyle(.primary.opacity(0.65))
+                    }
+                    Spacer(minLength: 4)
+                    Button("Перезапустить") { showingRestartInstructions = true }
+                        .font(.caption.weight(.bold)).foregroundStyle(.primary)
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.09)), in: Capsule())
+                        .overlay(Capsule().stroke(.primary.opacity(0.18), lineWidth: 0.8))
+                }
+                .padding(13)
+                .background(activeLiquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.055)), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(accent.opacity(0.35), lineWidth: 0.9))
+                .alert("Перезапуск ProstoMusic", isPresented: $showingRestartInstructions) {
+                    Button("Понятно", role: .cancel) { }
+                } message: {
+                    Text("iOS не разрешает приложениям закрывать себя программно. Открой переключатель приложений, смахни ProstoMusic вверх, затем запусти его снова.")
+                }
             }
             Text("Скачанная музыка").font(.title3.bold()).foregroundStyle(.primary)
             if let downloadError { Text(downloadError).font(.footnote).foregroundStyle(.orange) }
