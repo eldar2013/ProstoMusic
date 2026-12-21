@@ -369,9 +369,9 @@ final class AudioPlayerService: ObservableObject {
                         }
                     }
                 )
-                var unmanagedTap: Unmanaged<MTAudioProcessingTap>?
-                let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &unmanagedTap)
-                guard status == noErr, let tap = unmanagedTap?.takeRetainedValue() else { return }
+                var tap: MTAudioProcessingTap?
+                let status = MTAudioProcessingTapCreate(kCFAllocatorDefault, &callbacks, kMTAudioProcessingTapCreationFlag_PostEffects, &tap)
+                guard status == noErr, let tap else { return }
                 let parameters = AVMutableAudioMixInputParameters(track: track)
                 parameters.audioTapProcessor = tap
                 let mix = AVMutableAudioMix()
