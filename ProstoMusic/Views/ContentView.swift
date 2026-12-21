@@ -5,8 +5,6 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     @AppStorage("hasCompletedOnboarding") private var hasCompletedOnboarding = false
     @AppStorage("liquidGlassEnabled") private var liquidGlassEnabled = true
-    @AppStorage("regionEnabled") private var regionEnabled = false
-    @AppStorage("regionTag") private var regionTag = "en-US"
     @AppStorage("profileName") private var profileName = "Мой профиль"
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var profileImageData = UserDefaults.standard.data(forKey: "profileImageData")
@@ -38,8 +36,7 @@ struct ContentView: View {
     @State private var activeDownloads: [String: Track] = [:]
     @State private var downloadProgress: [String: Double] = [:]
     @State private var downloadTasks: [String: Task<Void, Never>] = [:]
-    private var region: PMRegion { PMRegion(tag: regionEnabled ? regionTag : nil) }
-    private var catalog: FreeMusicCatalog { FreeMusicCatalog(region: region) }
+    private var catalog: FreeMusicCatalog { FreeMusicCatalog() }
     private var glass: Bool { liquidGlassEnabled && !reduceTransparency }
     private let accent = Color(red: 1, green: 0.65, blue: 0.25)
     private let tabs: [GlassTabItem] = [
@@ -69,9 +66,9 @@ struct ContentView: View {
         .alert("Плейлист", isPresented: Binding(get: { playlistMessage != nil }, set: { if !$0 { playlistMessage = nil } })) {
             Button("OK", role: .cancel) { playlistMessage = nil }
         } message: { Text(playlistMessage ?? "") }
-        .sheet(isPresented: $showingPlayer) { playerSheet }
-        .task(id: [region.tag ?? "auto", String(retryCount)]) { await reloadHome() }
-        .task(id: [region.tag ?? "auto", searchText]) { await reloadSearch() }
+        .sheet(isPresented: $showingPlayer) { playerSheet.pmSheet(glass) }
+        .task(id: retryCount) { await reloadHome() }
+        .task(id: searchText) { await reloadSearch() }
     }
 
     @ViewBuilder private var navigation: some View {
@@ -207,25 +204,7 @@ struct ContentView: View {
                     Toggle("Liquid Glass", isOn: $liquidGlassEnabled).font(.headline).tint(accent)
                     Text(glassDescription).font(.footnote).foregroundStyle(.secondary)
                 }
-                .padding(16).background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
-                VStack(alignment: .leading, spacing: 12) {
-                    Toggle("Подмена региона", isOn: $regionEnabled).font(.headline).tint(accent)
-                    if regionEnabled {
-                        Divider()
-                        HStack {
-                            Label("Страна", systemImage: "globe")
-                            Spacer()
-                            Picker("Страна", selection: $regionTag) {
-                                ForEach(PMRegion.tags, id: \.self) { tag in
-                                    Text(PMRegion.title(tag)).tag(tag)
-                                }
-                            }.labelsHidden().pickerStyle(.menu)
-                        }
-                    }
-                    Text("Меняет язык запросов к каталогам. В SoundCloud выше появятся исполнители из выбранной страны, если она указана в профиле. IP-адрес и GPS не меняются.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                .padding(16).background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 18))
+                .padding(16).pmSurface(RoundedRectangle(cornerRadius: 18))
             }.padding(22)
         }
     }
@@ -273,7 +252,7 @@ struct ContentView: View {
                         if let random = catalog.randomTrack(from: tracks) { openTrack(random, from: tracks, shuffle: true) }
                     } label: {
                         Image(systemName: "dice.fill").font(.system(size: 23, weight: .semibold)).foregroundStyle(.primary)
-                            .frame(width: 56, height: 56).background(glass ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle()).overlay(Circle().stroke(.primary.opacity(0.3)))
+                            .frame(width: 56, height: 56).pmSurface(Circle()).overlay(Circle().stroke(.primary.opacity(0.3)))
                     }.buttonStyle(.plain).accessibilityLabel("Случайная песня")
                     Spacer()
                 }.padding(.horizontal, 24).padding(.bottom, proxy.safeAreaInsets.bottom == 0 ? 20 : 12)
@@ -292,7 +271,7 @@ struct ContentView: View {
                 if !searchText.isEmpty {
                     Button { searchText = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.primary.opacity(0.5)) }
                 }
-            }.padding(15).background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.12)))
+            }.padding(15).pmSurface(RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(.primary.opacity(0.12)))
             if isSearching { ProgressView("Ищем в SoundCloud, Audius и Internet Archive…").tint(.primary).foregroundStyle(.primary.opacity(0.7)) }
             if let searchError { Text(searchError).font(.footnote).foregroundStyle(.orange) }
             if searchText.isEmpty { historyView }
@@ -333,7 +312,7 @@ struct ContentView: View {
                             } label: {
                                 Image(systemName: "xmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).frame(width: 32, height: 36)
                             }.buttonStyle(.plain).accessibilityLabel("Удалить запрос \(query) из истории")
-                        }.padding(.horizontal, 12).background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+                        }.padding(.horizontal, 12).pmSurface(RoundedRectangle(cornerRadius: 12))
                     }
                 }
             }.frame(maxHeight: 230)
@@ -355,7 +334,7 @@ struct ContentView: View {
     private var profileMenuButton: some View {
         Image(systemName: "ellipsis").font(.system(size: 20, weight: .bold)).foregroundStyle(.primary)
             .frame(width: 44, height: 44)
-            .background(glass ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle())
+            .pmSurface(Circle())
             .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8)).contentShape(Circle())
     }
     private var profileView: some View {
@@ -378,7 +357,7 @@ struct ContentView: View {
                 Label("\(favorites.count) избранных", systemImage: "heart.fill").foregroundStyle(accent)
                 Spacer()
                 Text("Хранятся на этом устройстве").font(.caption).foregroundStyle(.primary.opacity(0.45))
-            }.padding(14).background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 15))
+            }.padding(14).pmSurface(RoundedRectangle(cornerRadius: 15))
             HStack(spacing: 12) {
                 profileLibraryButton(title: "Избранные песни", icon: "heart.fill", index: 0)
                 profileLibraryButton(title: "Скачанные песни", icon: "arrow.down.circle.fill", index: 1)
@@ -394,7 +373,7 @@ struct ContentView: View {
             Button("Отмена", role: .cancel) {}
         }
         .sheet(isPresented: $showingProfileEditor) {
-            profileEditor.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+            profileEditor.pmSheet(glass).presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
         }
         .onChange(of: selectedProfilePhoto) { _, item in
             Task {
@@ -495,7 +474,7 @@ struct ContentView: View {
                         Button { removeDownload(track) } label: {
                             Image(systemName: "trash").foregroundStyle(.red.opacity(0.85)).frame(width: 40, height: 44)
                         }.buttonStyle(.plain).accessibilityLabel("Удалить скачанную песню")
-                    }.padding(10).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+                    }.padding(10).pmSurface(RoundedRectangle(cornerRadius: 16))
                 }
             }
         }
@@ -513,7 +492,7 @@ struct ContentView: View {
             }
             if progress > 0 { ProgressView(value: progress).tint(accent) }
             else { ProgressView().progressViewStyle(.linear).tint(accent) }
-        }.padding(12).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 13))
+        }.padding(12).pmSurface(RoundedRectangle(cornerRadius: 13))
     }
     private func profileLibraryButton(title: String, icon: String, index: Int) -> some View {
         let selected = selectedProfileLibrary == index
@@ -525,10 +504,7 @@ struct ContentView: View {
                 Image(systemName: icon).font(.system(size: 22, weight: .semibold))
                 Text(title).font(.system(size: 13, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2)
             }.foregroundStyle(selected ? accent : Color.primary).frame(maxWidth: .infinity, minHeight: 82)
-            .background {
-                if glass { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.ultraThinMaterial) }
-                else { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.primary.opacity(selected ? 0.11 : 0.055)) }
-            }
+            .pmSurface(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).stroke(.primary.opacity(selected ? 0.28 : 0.14), lineWidth: selected ? 1.2 : 0.8))
         }.buttonStyle(.plain)
     }
@@ -538,18 +514,24 @@ struct ContentView: View {
                 profileAvatar(size: 112)
                 PhotosPicker(selection: $selectedProfilePhoto, matching: .images, photoLibrary: .shared()) {
                     Label("Выбрать фото", systemImage: "photo").font(.headline).foregroundStyle(accent)
-                        .padding(.horizontal, 18).padding(.vertical, 11).background(Color.primary.opacity(0.07), in: Capsule())
+                        .padding(.horizontal, 18).padding(.vertical, 11).pmSurface(Capsule())
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Имя профиля").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     TextField("Введите имя", text: $profileName).textInputAutocapitalization(.words).autocorrectionDisabled()
-                        .padding(14).background(Color.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                        .padding(14).pmSurface(RoundedRectangle(cornerRadius: 14))
                 }
                 Spacer(minLength: 0)
             }.padding(24).navigationTitle("Изменить профиль").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Готово") { showingProfileEditor = false }.foregroundStyle(accent) }
             }
+                .toolbar(glass ? .visible : .hidden, for: .navigationBar)
+                .safeAreaInset(edge: .top) {
+                    if !glass {
+                        HStack { Text("Изменить профиль").bold(); Spacer(); Button("Готово") { showingProfileEditor = false }.buttonStyle(.plain) }.padding().background(Color(uiColor: .systemBackground))
+                    }
+                }
         }
     }
     @ViewBuilder private func profileAvatar(size: CGFloat) -> some View {
@@ -591,7 +573,7 @@ struct ContentView: View {
                 Image(systemName: favorites.contains(track.id) ? "heart.fill" : "heart")
                     .font(.system(size: 19, weight: .semibold)).foregroundStyle(favorites.contains(track.id) ? accent : Color.primary.opacity(0.7)).frame(width: 40, height: 44)
             }.buttonStyle(.plain).accessibilityLabel(favorites.contains(track.id) ? "Убрать из избранного" : "Добавить в избранное")
-        }.padding(10).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
+        }.padding(10).pmSurface(RoundedRectangle(cornerRadius: 16))
     }
     private func addSearchHistory(_ rawQuery: String) {
         let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -753,6 +735,32 @@ struct TrackArtwork: View {
         case "cyan": [Color(red: 0.02, green: 0.48, blue: 0.58), .mint, .blue]
         default: [.indigo, .purple, .pink]
         }
+    }
+}
+
+
+private struct PMSurface<S: Shape>: ViewModifier {
+    let shape: S
+    @AppStorage("liquidGlassEnabled") private var enabled = true
+    @Environment(\.accessibilityReduceTransparency) private var reduce
+    func body(content: Content) -> some View {
+        if !enabled || reduce {
+            content.background(Color(uiColor: .secondarySystemBackground), in: shape)
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                content.glassEffect(.regular, in: shape)
+            } else { content.background(.ultraThinMaterial, in: shape) }
+            #else
+            content.background(.ultraThinMaterial, in: shape)
+            #endif
+        }
+    }
+}
+extension View {
+    func pmSurface<S: Shape>(_ shape: S) -> some View { modifier(PMSurface(shape: shape)) }
+    @ViewBuilder func pmSheet(_ glass: Bool) -> some View {
+        if glass { self } else { self.presentationBackground(Color(uiColor: .systemBackground)) }
     }
 }
 
