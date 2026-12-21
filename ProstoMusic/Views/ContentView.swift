@@ -8,6 +8,7 @@ struct ContentView: View {
     @State private var profileImageData = UserDefaults.standard.data(forKey: "profileImageData")
     @State private var selectedProfilePhoto: PhotosPickerItem?
     @State private var showingProfileEditor = false
+    @State private var showingProfileActions = false
     @State private var selectedProfileLibrary = 0
     @State private var tracks: [Track] = []
     @State private var searchResults: [Track] = []
@@ -253,6 +254,47 @@ struct ContentView: View {
         }.padding(.horizontal, 22).padding(.top, 22)
     }
 
+    @ViewBuilder
+    private var profileMenuItems: some View {
+        Button {
+            showingProfileEditor = true
+        } label: {
+            Label("Изменить", systemImage: "pencil")
+        }
+        Button {
+            showingPlaylistActions = true
+        } label: {
+            Label("Плей-лист", systemImage: "music.note.list")
+        }
+        Button {
+            if isSelectingFavorites {
+                isSelectingFavorites = false
+                selectedFavoriteIDs.removeAll()
+            } else {
+                selectedFavoriteIDs.removeAll()
+                isSelectingFavorites = true
+            }
+        } label: {
+            Label(isSelectingFavorites ? "Отменить выбор" : "Выбрать",
+                  systemImage: isSelectingFavorites ? "xmark.circle" : "checkmark.circle")
+        }
+        Button {
+            downloadAllFavorites()
+        } label: {
+            Label("Скачать", systemImage: "arrow.down.circle")
+        }
+    }
+
+    private var profileMenuButton: some View {
+        Image(systemName: "ellipsis")
+            .font(.system(size: 20, weight: .bold))
+            .foregroundStyle(.primary)
+            .frame(width: 44, height: 44)
+            .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle())
+            .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8))
+            .contentShape(Circle())
+    }
+
     private var profileView: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 14) {
@@ -262,45 +304,22 @@ struct ContentView: View {
                     Text("ProstoMusic").font(.subheadline).foregroundStyle(.primary.opacity(0.55))
                 }
                 Spacer()
-                Menu {
-                    Button {
-                        showingProfileEditor = true
-                    } label: {
-                        Label("Изменить", systemImage: "pencil")
-                    }
-                    Button {
-                        showingPlaylistActions = true
-                    } label: {
-                        Label("Плей-лист", systemImage: "music.note.list")
-                    }
-                    Button {
-                        if isSelectingFavorites {
-                            isSelectingFavorites = false
-                            selectedFavoriteIDs.removeAll()
-                        } else {
-                            selectedFavoriteIDs.removeAll()
-                            isSelectingFavorites = true
+                Group {
+                    if liquidGlassEnabled {
+                        Menu {
+                            profileMenuItems
+                        } label: {
+                            profileMenuButton
                         }
-                    } label: {
-                        Label(isSelectingFavorites ? "Отменить выбор" : "Выбрать",
-                              systemImage: isSelectingFavorites ? "xmark.circle" : "checkmark.circle")
+                        .menuStyle(.automatic)
+                    } else {
+                        Button { showingProfileActions = true } label: {
+                            profileMenuButton
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Действия профиля")
                     }
-                    Button {
-                        downloadAllFavorites()
-                    } label: {
-                        Label("Скачать", systemImage: "arrow.down.circle")
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 44, height: 44)
-                        .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color.primary.opacity(0.07)), in: Circle())
-                        .overlay(Circle().stroke(.primary.opacity(0.2), lineWidth: 0.8))
-                        .contentShape(Circle())
                 }
-                .menuStyle(.automatic)
-                .accessibilityLabel("Действия профиля")
             }
             HStack {
                 Label("\(favorites.count) избранных", systemImage: "heart.fill").foregroundStyle(accent)
@@ -435,6 +454,47 @@ struct ContentView: View {
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 22).padding(.top, 22)
+        .overlay(alignment: .topTrailing) {
+            if showingProfileActions && !liquidGlassEnabled {
+                ZStack(alignment: .topTrailing) {
+                    Color.clear
+                        .contentShape(Rectangle())
+                        .onTapGesture { showingProfileActions = false }
+                    VStack(alignment: .leading, spacing: 4) {
+                        profileAction("Изменить", icon: "pencil") {
+                            showingProfileActions = false
+                            showingProfileEditor = true
+                        }
+                        profileAction("Плей-лист", icon: "music.note.list") {
+                            showingProfileActions = false
+                            showingPlaylistActions = true
+                        }
+                        profileAction(isSelectingFavorites ? "Отменить выбор" : "Выбрать", icon: isSelectingFavorites ? "xmark.circle" : "checkmark.circle") {
+                            showingProfileActions = false
+                            if isSelectingFavorites {
+                                isSelectingFavorites = false
+                                selectedFavoriteIDs.removeAll()
+                            } else {
+                                selectedFavoriteIDs.removeAll()
+                                isSelectingFavorites = true
+                            }
+                        }
+                        profileAction("Скачать", icon: "arrow.down.circle") {
+                            showingProfileActions = false
+                            downloadAllFavorites()
+                        }
+                    }
+                    .padding(8)
+                    .frame(width: 210)
+                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(.primary.opacity(0.14), lineWidth: 0.8))
+                    .shadow(color: .black.opacity(0.16), radius: 16, y: 7)
+                    .padding(.top, 58)
+                    .padding(.trailing, 2)
+                }
+                .zIndex(10)
+            }
+        }
         .confirmationDialog("Плей-лист", isPresented: $showingPlaylistActions, titleVisibility: .visible) {
             Button("Экспорт .pmpls") { isExportingFavorites = true }
             Button("Импорт .pmpls") { isImportingFavorites = true }
@@ -549,6 +609,19 @@ struct ContentView: View {
                 .foregroundStyle(accent)
                 .frame(width: size, height: size)
         }
+    }
+
+    private func profileAction(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 11)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func trackRow(_ track: Track, queue: [Track]? = nil, sourceCount: Int = 1) -> some View {
