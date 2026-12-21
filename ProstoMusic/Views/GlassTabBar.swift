@@ -11,6 +11,7 @@ struct GlassTabBar: View {
     let items: [GlassTabItem]
     var useGlass: Bool = true
     @GestureState private var finger: CGFloat? = nil
+    @Namespace private var tabGlassNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -36,7 +37,49 @@ struct GlassTabBar: View {
         let lensW = cell + 16
         let lensH = min(height + 8, lensW)
         let index = min(items.count - 1, max(0, Int((x - inset) / cell)))
-        return ZStack {
+        return Group {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) {
+                GlassEffectContainer(spacing: 16) {
+                    panelLayers(width: width, cell: cell, resting: resting, x: x, down: down, lensW: lensW, lensH: lensH, index: index)
+                }
+            } else {
+                panelLayers(width: width, cell: cell, resting: resting, x: x, down: down, lensW: lensW, lensH: lensH, index: index)
+            }
+            #else
+            panelLayers(width: width, cell: cell, resting: resting, x: x, down: down, lensW: lensW, lensH: lensH, index: index)
+            #endif
+        }
+        .frame(width: width, height: height)
+        .contentShape(Capsule())
+        .gesture(DragGesture(minimumDistance: 0)
+            .updating($finger) { value, state, transaction in
+                transaction.disablesAnimations = true
+                state = value.location.x
+            }
+            .onEnded { value in
+                let i = min(items.count - 1, max(0, Int((value.location.x - inset) / cell)))
+                selection = items[i].id
+            })
+        .sensoryFeedback(.selection, trigger: index)
+        .accessibilityRepresentation {
+            HStack(spacing: 0) {
+                ForEach(items) { item in
+                    Button { selection = item.id } label: {
+                        Color.clear.frame(width: cell, height: height)
+                    }
+                    .accessibilityLabel(item.title)
+                    .accessibilityAddTraits(item.id == selection ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func panelLayers(width: CGFloat, cell: CGFloat, resting: CGFloat, x: CGFloat, down: Bool, lensW: CGFloat, lensH: CGFloat, index: Int) -> some View {
+
+
+        ZStack {
             base
             Group {
                 if useGlass && !opaque {
@@ -45,6 +88,7 @@ struct GlassTabBar: View {
                         Capsule()
                             .fill(.clear)
                             .glassEffect(.regular.interactive(), in: Capsule())
+                            .glassEffectID("selected-tab", in: tabGlassNamespace)
                     } else {
                         Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
                     }
@@ -75,31 +119,7 @@ struct GlassTabBar: View {
             .frame(width: width, height: height)
             .frame(width: width, height: height)
         }
-        .frame(width: width, height: height)
-        .contentShape(Capsule())
-        .gesture(DragGesture(minimumDistance: 0)
-            .updating($finger) { value, state, transaction in
-                transaction.disablesAnimations = true
-                state = value.location.x
-            }
-            .onEnded { value in
-                let i = min(items.count - 1, max(0, Int((value.location.x - inset) / cell)))
-                selection = items[i].id
-            })
-        .sensoryFeedback(.selection, trigger: index)
-        .accessibilityRepresentation {
-            HStack(spacing: 0) {
-                ForEach(items) { item in
-                    Button { selection = item.id } label: {
-                        Color.clear.frame(width: cell, height: height)
-                    }
-                    .accessibilityLabel(item.title)
-                    .accessibilityAddTraits(item.id == selection ? .isSelected : [])
-                }
-            }
-        }
     }
-
     @ViewBuilder private var base: some View {
         if !useGlass {
             Capsule().fill(Color(uiColor: .secondarySystemBackground))
