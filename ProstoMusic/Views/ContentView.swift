@@ -287,10 +287,15 @@ struct ContentView: View {
                             showingProfileActions = false
                             showingPlaylistActions = true
                         }
-                        profileAction("Выбрать", icon: "checkmark.circle") {
+                        profileAction(isSelectingFavorites ? "Отменить выбор" : "Выбрать", icon: isSelectingFavorites ? "xmark.circle" : "checkmark.circle") {
                             showingProfileActions = false
-                            selectedFavoriteIDs.removeAll()
-                            isSelectingFavorites = true
+                            if isSelectingFavorites {
+                                isSelectingFavorites = false
+                                selectedFavoriteIDs.removeAll()
+                            } else {
+                                selectedFavoriteIDs.removeAll()
+                                isSelectingFavorites = true
+                            }
                         }
                         profileAction("Скачать", icon: "arrow.down.circle") {
                             showingProfileActions = false
@@ -299,9 +304,12 @@ struct ContentView: View {
                     }
                     .padding(8)
                     .frame(minWidth: 190)
-                    .background(liquidGlassEnabled ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)))
+                    .background(.clear)
                     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18).stroke(.primary.opacity(0.14), lineWidth: 0.8))
+                    .presentationBackground(liquidGlassEnabled
+                        ? AnyShapeStyle(.ultraThinMaterial)
+                        : AnyShapeStyle(Color(uiColor: .secondarySystemBackground)))
                     .presentationCompactAdaptation(.popover)
                 }
             }
@@ -384,6 +392,30 @@ struct ContentView: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 10) {
+                            if !activeDownloads.isEmpty {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Text("Загрузка").font(.headline).foregroundStyle(.primary)
+                                    ForEach(activeDownloads.values.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }) { track in
+                                        VStack(alignment: .leading, spacing: 7) {
+                                            HStack(spacing: 8) {
+                                                Text(track.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                                Spacer(minLength: 4)
+                                                Text("\(Int((downloadProgress[track.id] ?? 0) * 100))%")
+                                                    .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                                Button { cancelDownload(track) } label: {
+                                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                                }
+                                                .buttonStyle(.plain)
+                                                .accessibilityLabel("Отменить загрузку")
+                                            }
+                                            ProgressView(value: downloadProgress[track.id] ?? 0)
+                                                .tint(accent)
+                                        }
+                                        .padding(12)
+                                        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 13))
+                                    }
+                                }
+                            }
                             ForEach(downloadedLibrary) { track in
                                 HStack(spacing: 10) {
                                     TrackArtwork(track: track).frame(width: 54, height: 54)
