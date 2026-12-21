@@ -36,7 +36,7 @@ struct GlassTabBar: View {
         let down = finger != nil
         let lensW = cell + 16
         let lensH = min(height + 8, lensW)
-        let bend = down && !reduceMotion && !opaque
+        let bend = down && useGlass && !reduceMotion && !opaque
         let index = min(items.count - 1, max(0, Int((x - inset) / cell)))
         return ZStack {
             base
