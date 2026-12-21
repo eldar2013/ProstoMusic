@@ -20,8 +20,6 @@ struct SoundCloudMusicCatalog {
     private static let clientIDKey = "ProstoMusic.SoundCloud.clientID"
     private static let streams = PMStreamCache()
     private static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1"
-    let region: PMRegion
-    init(region: PMRegion = PMRegion()) { self.region = region }
 
     func refreshedTrack(_ track: Track) async throws -> Track? {
         try await refreshedTrack(track, requireProgressive: false)
@@ -67,20 +65,11 @@ struct SoundCloudMusicCatalog {
         return await playableTracks(from: json["collection"] as? [[String: Any]] ?? [])
     }
     private func playableTracks(from records: [[String: Any]]) async -> [Track] {
-        var ranked = records
-        // This is a local preference, not a claim about the listener's location.
-        if let country = region.country {
-            func matches(_ record: [String: Any]) -> Bool {
-                let user = record["user"] as? [String: Any]
-                return (user?["country_code"] as? String)?.uppercased() == country
-            }
-            ranked = records.filter(matches) + records.filter { !matches($0) }
-        }
         return await withTaskGroup(of: (Int, Track?).self, returning: [Track].self) { group in
-            for (index, record) in ranked.prefix(18).enumerated() {
+            for (index, record) in records.prefix(18).enumerated() {
                 group.addTask { (index, try? await self.makeTrack(record)) }
             }
-            var ordered = [Track?](repeating: nil, count: min(18, ranked.count))
+            var ordered = [Track?](repeating: nil, count: min(18, records.count))
             for await (index, track) in group { ordered[index] = track }
             return ordered.compactMap { $0 }
         }
@@ -104,7 +93,7 @@ struct SoundCloudMusicCatalog {
             return l && !r
         }
         guard let selected = candidates.first, let endpoint = selected["url"] as? String else { return nil }
-        let key = (region.tag ?? "auto") + ":" + id + ":" + endpoint
+        let key = id + ":" + endpoint
         let stream = try await resolve(endpoint: endpoint, trackAuthorization: record["track_authorization"] as? String,
                                        cacheKey: key, forceRefresh: forceRefresh)
         let rawArtwork = (record["artwork_url"] as? String) ?? (user["avatar_url"] as? String)
@@ -149,7 +138,6 @@ struct SoundCloudMusicCatalog {
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 10
                 request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
-                region.apply(to: &request)
                 let (data, response) = try await URLSession.shared.data(for: request)
                 guard (response as? HTTPURLResponse)?.statusCode == 200,
                       let html = String(data: data, encoding: .utf8) else { continue }
@@ -172,7 +160,6 @@ struct SoundCloudMusicCatalog {
         request.timeoutInterval = 12
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("application/json, */*", forHTTPHeaderField: "Accept")
-        region.apply(to: &request)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             if retryingAuth, let http = response as? HTTPURLResponse, [401, 403].contains(http.statusCode) {
@@ -198,4 +185,5 @@ struct SoundCloudMusicCatalog {
         case clientIDUnavailable, invalidURL, invalidStream, invalidResponse, http(Int)
     }
 }
+
 
