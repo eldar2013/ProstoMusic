@@ -9,136 +9,65 @@ struct GlassTabItem: Identifiable, Hashable {
 struct GlassTabBar: View {
     @Binding var selection: Int
     let items: [GlassTabItem]
-    var useGlass: Bool = true
-    @GestureState private var finger: CGFloat? = nil
-    @Namespace private var tabGlassNamespace
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
+    var useGlass = true
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    private let accent = Color(red: 1, green: 0.65, blue: 0.25)
-    private let height: CGFloat = 66
-    private let inset: CGFloat = 5
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @GestureState private var finger: CGFloat? = nil
 
     var body: some View {
         GeometryReader { geo in
-            if !items.isEmpty && geo.size.width > 2 * inset {
-                panel(width: geo.size.width)
+            if !items.isEmpty && geo.size.width > 10 {
+                let cell = (geo.size.width - 10) / CGFloat(items.count)
+                let start = items.firstIndex { $0.id == selection } ?? 0
+                let x = min(max((finger ?? (CGFloat(start) + 0.5) * cell) - cell / 2, 0), CGFloat(items.count - 1) * cell)
+                let active = min(items.count - 1, Int((x / cell).rounded()))
+                HStack(spacing: 0) {
+                    ForEach(items) { item in
+                        VStack(spacing: 3) {
+                            Image(systemName: item.icon).font(.system(size: 23, weight: .semibold)).frame(height: 27)
+                            Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(item.id == items[active].id ? Color.orange : Color.primary)
+                        .frame(width: cell, height: 56)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(item.title)
+                        .accessibilityAddTraits(item.id == selection ? [.isButton, .isSelected] : .isButton)
+                        .accessibilityAction { selection = item.id }
+                    }
+                }
+                .background(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.11)).frame(width: cell, height: 56)
+                        .offset(x: x).animation(reduced || finger != nil ? nil : .spring(duration: 0.26), value: x)
+                }
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).updating($finger) { value, state, _ in
+                    state = value.location.x
+                }.onEnded { value in
+                    selection = items[max(0, min(items.count - 1, Int(value.location.x / cell)))].id
+                })
+                .sensoryFeedback(.selection, trigger: active)
+                .padding(5)
+                .modifier(BarSurface(enabled: useGlass && !opaque))
             }
-        }
-        .frame(height: height)
+        }.frame(height: 66)
     }
+}
 
-    private func panel(width: CGFloat) -> some View {
-        let cell = (width - 2 * inset) / CGFloat(items.count)
-        let first = inset + cell / 2
-        let resting = first + CGFloat(items.firstIndex { $0.id == selection } ?? 0) * cell
-        let x = min(max(finger ?? resting, first), width - first)
-        let down = finger != nil
-        let lensW = cell + 16
-        let lensH = min(height + 8, lensW)
-        let index = min(items.count - 1, max(0, Int((x - inset) / cell)))
-        return Group {
+private struct BarSurface: ViewModifier {
+    let enabled: Bool
+    func body(content: Content) -> some View {
+        if enabled {
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
-                GlassEffectContainer(spacing: 16) {
-                    panelLayers(width: width, cell: cell, resting: resting, x: x, down: down, lensW: lensW, lensH: lensH, index: index)
-                }
+                content.glassEffect(.regular.interactive(), in: Capsule())
             } else {
-                panelLayers(width: width, cell: cell, resting: resting, x: x, down: down, lensW: lensW, lensH: lensH, index: index)
+                content.background(.ultraThinMaterial, in: Capsule())
             }
             #else
-            panelLayers(width: width, cell: cell, resting: resting, x: x, down: down, lensW: lensW, lensH: lensH, index: index)
+            content.background(.ultraThinMaterial, in: Capsule())
             #endif
-        }
-        .frame(width: width, height: height)
-        .contentShape(Capsule())
-        .gesture(DragGesture(minimumDistance: 0)
-            .updating($finger) { value, state, transaction in
-                transaction.disablesAnimations = true
-                state = value.location.x
-            }
-            .onEnded { value in
-                let i = min(items.count - 1, max(0, Int((value.location.x - inset) / cell)))
-                selection = items[i].id
-            })
-        .sensoryFeedback(.selection, trigger: index)
-        .accessibilityRepresentation {
-            HStack(spacing: 0) {
-                ForEach(items) { item in
-                    Button { selection = item.id } label: {
-                        Color.clear.frame(width: cell, height: height)
-                    }
-                    .accessibilityLabel(item.title)
-                    .accessibilityAddTraits(item.id == selection ? .isSelected : [])
-                }
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func panelLayers(width: CGFloat, cell: CGFloat, resting: CGFloat, x: CGFloat, down: Bool, lensW: CGFloat, lensH: CGFloat, index: Int) -> some View {
-
-
-        ZStack {
-            base
-            Group {
-                if useGlass && !opaque {
-                    #if compiler(>=6.2)
-                    if #available(iOS 26.0, *) {
-                        Capsule()
-                            .fill(.clear)
-                            .glassEffect(.regular.interactive(), in: Capsule())
-                            .glassEffectID("selected-tab", in: tabGlassNamespace)
-                    } else {
-                        Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
-                    }
-                    #else
-                    Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
-                    #endif
-                } else {
-                    Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.18) : Color.black.opacity(0.07))
-                }
-            }
-            .frame(width: down ? lensW : cell, height: down ? lensH : height - 2 * inset)
-            .position(x: down ? x : resting, y: height / 2)
-            .animation(reduceMotion ? nil : .spring(duration: 0.27), value: selection)
-            .animation(reduceMotion ? nil : .spring(duration: 0.18), value: down)
-            // Only rasterize SwiftUI glyphs, never the system material.
-            HStack(spacing: 0) {
-                ForEach(items) { item in
-                    VStack(spacing: 3) {
-                        Image(systemName: item.icon)
-                            .font(.system(size: 23, weight: .semibold)).frame(height: 27)
-                        Text(item.title).font(.system(size: 11, weight: .semibold))
-                            .lineLimit(1).minimumScaleFactor(0.72)
-                    }
-                    .foregroundStyle(item.id == (down ? items[index].id : selection) ? accent : Color.primary)
-                    .frame(width: cell, height: height)
-                }
-            }
-            .frame(width: width, height: height)
-            .frame(width: width, height: height)
-        }
-    }
-    @ViewBuilder private var base: some View {
-        if !useGlass {
-            Capsule().fill(Color(uiColor: .secondarySystemBackground))
-                .overlay(Capsule().strokeBorder(.primary.opacity(0.14), lineWidth: 0.8))
-        } else if opaque {
-            Capsule().fill(Color(white: 0.19))
         } else {
-            #if compiler(>=6.2)
-            if #available(iOS 26.0, *) {
-                Color.clear.glassEffect(.regular, in: Capsule())
-            } else { material }
-            #else
-            material
-            #endif
+            content.background(Color(uiColor: .secondarySystemBackground), in: Capsule())
         }
-    }
-
-    private var material: some View {
-        Capsule().fill(.ultraThinMaterial)
-            .overlay(Capsule().strokeBorder(.primary.opacity(0.16), lineWidth: 0.8))
     }
 }
