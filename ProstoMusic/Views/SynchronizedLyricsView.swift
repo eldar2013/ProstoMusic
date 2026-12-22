@@ -73,7 +73,8 @@ struct SynchronizedLyricsView: View {
     private func lyricWords(_ line: TimedLyricLine, isActive: Bool) -> some View {
         line.words.reduce(Text("")) { result, word in
             let isSung = currentTime >= word.start
-            let fragment = Text(word.text + " ")
+            let displayText = word.text.last?.isWhitespace == true ? word.text : word.text + " "
+            let fragment = Text(displayText)
                 .foregroundColor(isSung ? .white : Color(uiColor: .secondaryLabel).opacity(0.62))
             return result + fragment
         }
