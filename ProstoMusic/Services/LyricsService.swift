@@ -206,7 +206,7 @@ final class LyricsService: ObservableObject {
                 words = item.words.enumerated().map { wordIndex, word in
                     let start = word.start ?? cursor
                     if word.start == nil {
-                        cursor += duration * weights[min(wordIndex, max(weights.count - 1, 0))] / totalWeight
+                        cursor += duration * (weights.isEmpty ? 1 : weights[min(wordIndex, weights.count - 1)]) / totalWeight
                     } else {
                         cursor = start
                     }
