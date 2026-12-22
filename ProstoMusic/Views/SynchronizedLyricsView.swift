@@ -19,6 +19,10 @@ struct SynchronizedLyricsView: View {
                     Text("Без синхронизации")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(.white.opacity(0.55))
+                } else if !document.isWordSynchronized {
+                    Text("По строкам")
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.white.opacity(0.55))
                 }
             }
             ScrollViewReader { proxy in
