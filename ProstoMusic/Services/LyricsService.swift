@@ -92,8 +92,8 @@ final class LyricsService: ObservableObject {
             Self.normalize($0.trackName ?? "") == normalizedTitle &&
             Self.normalize($0.artistName ?? "") == normalizedArtist
         } ?? records.first {
-            Self.normalize($0.trackName ?? "").contains(normalizedTitle) ||
-            normalizedTitle.contains(Self.normalize($0.trackName ?? ""))
+            Self.normalize($0.trackName ?? "") == normalizedTitle &&
+            Self.normalize($0.artistName ?? "").contains(normalizedArtist)
         }
         guard let best else { return nil }
         if let lyricsFile = best.lyricsfile,
