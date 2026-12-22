@@ -170,20 +170,15 @@ final class LyricsService: ObservableObject {
                 continue
             }
 
-            if inWords, let wordIndex = currentWordIndex {
-                if raw.hasPrefix("        start_ms:") {
-                    let value = String(raw.dropFirst("        start_ms:".count)).trimmingCharacters(in: .whitespaces)
-                    parsed[parsed.count - 1].words[wordIndex].start = Double(value)
-                }
-                continue
-            }
-
             if raw.hasPrefix("    start_ms:") {
                 let value = String(raw.dropFirst("    start_ms:".count)).trimmingCharacters(in: .whitespaces)
                 parsed[parsed.count - 1].start = Double(value)
             } else if raw.hasPrefix("    end_ms:") {
                 let value = String(raw.dropFirst("    end_ms:".count)).trimmingCharacters(in: .whitespaces)
                 parsed[parsed.count - 1].end = Double(value)
+            } else if inWords, let wordIndex = currentWordIndex, raw.hasPrefix("        start_ms:") {
+                let value = String(raw.dropFirst("        start_ms:".count)).trimmingCharacters(in: .whitespaces)
+                parsed[parsed.count - 1].words[wordIndex].start = Double(value)
             }
         }
 
