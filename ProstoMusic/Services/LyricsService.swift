@@ -115,7 +115,7 @@ final class LyricsService: ObservableObject {
     private func request<T: Decodable>(_ url: URL, as type: T.Type) async throws -> T {
         var request = URLRequest(url: url)
         request.timeoutInterval = 12
-        request.setValue("ProstoMusic/2.0 (https://github.com/eldar2013/ProstoMusic)", forHTTPHeaderField: "User-Agent")
+        request.setValue("ProstoMusic/2.1 (https://github.com/eldar2013/ProstoMusic)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse,
               (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
