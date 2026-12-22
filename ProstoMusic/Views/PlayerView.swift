@@ -15,6 +15,7 @@ struct PlayerView: View {
     @State private var showsLyrics = false
     @State private var showsEqualizer = false
     @State private var showsSources = false
+    @StateObject private var lyricsService = LyricsService()
 
     private var displayedTrack: Track { audioPlayer.currentTrack ?? track }
     private var isPlaying: Bool { audioPlayer.currentTrack?.id == displayedTrack.id && audioPlayer.isPlaying }
@@ -41,7 +42,7 @@ struct PlayerView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .frame(height: min(geo.size.height * 0.46, geo.size.width * 1.12))
+                .frame(height: showsLyrics ? 0 : min(geo.size.height * 0.46, geo.size.width * 1.12))
 
                 Spacer(minLength: 20)
 
@@ -82,17 +83,21 @@ struct PlayerView: View {
                 }
 
                 if showsLyrics {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Текст песни")
-                            .font(.system(size: 19, weight: .bold))
-                            .foregroundStyle(.primary)
-                        Text("Текст появится после подключения источника, который предоставляет его на законных основаниях.")
-                            .font(.system(size: 14))
-                            .foregroundStyle(.primary.opacity(0.62))
-                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                    Group {
+                        if lyricsService.isLoading {
+                            ProgressView("Ищем текст песни…")
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else if let document = lyricsService.document {
+                            SynchronizedLyricsView(document: document, currentTime: audioPlayer.currentTime)
+                                .frame(height: max(geo.size.height * 0.34, 190))
+                        } else {
+                            Text(lyricsService.errorMessage ?? "Текст пока не найден.")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
-                    .padding(.horizontal, 24)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 6)
                 } else {
                     HStack(alignment: .center, spacing: 0) {
                         Button { onDownload(displayedTrack) } label: {
@@ -139,7 +144,11 @@ struct PlayerView: View {
                 HStack(spacing: 10) {
                     Button {
                         withAnimation(.spring(response: 0.38, dampingFraction: 0.78)) {
+                            let shouldLoad = !showsLyrics
                             showsLyrics.toggle()
+                            if shouldLoad {
+                                Task { await lyricsService.load(for: displayedTrack) }
+                            }
                         }
                     } label: {
                         HStack(spacing: 10) {
@@ -178,6 +187,9 @@ struct PlayerView: View {
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        }
+        .onChange(of: displayedTrack.id) { _, _ in
+            if showsLyrics { Task { await lyricsService.load(for: displayedTrack) } }
         }
         .sheet(isPresented: $showsSources) {
             NavigationStack {
