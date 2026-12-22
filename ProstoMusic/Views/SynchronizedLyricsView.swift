@@ -3,8 +3,6 @@ import SwiftUI
 struct SynchronizedLyricsView: View {
     let document: LyricsDocument
     let currentTime: TimeInterval
-    let useGlass: Bool
-    @State private var activeLineID: Int?
 
     private var activeLine: TimedLyricLine? {
         document.lines.last(where: { $0.start <= currentTime })
@@ -15,11 +13,12 @@ struct SynchronizedLyricsView: View {
             HStack {
                 Text("Текст песни")
                     .font(.system(size: 19, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
                 Spacer()
                 if !document.isSynchronized {
                     Text("Без синхронизации")
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.white.opacity(0.55))
                 }
             }
             ScrollViewReader { proxy in
@@ -46,6 +45,8 @@ struct SynchronizedLyricsView: View {
             }
         }
         .padding(.horizontal, 24)
+        .padding(.vertical, 12)
+        .background(Color.black, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -60,7 +61,7 @@ struct SynchronizedLyricsView: View {
         } else {
             Text(line.text)
                 .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(.primary.opacity(0.82))
+                .foregroundStyle(.white.opacity(0.82))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
