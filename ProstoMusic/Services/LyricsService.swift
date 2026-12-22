@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 struct TimedLyricWord: Identifiable {
     let id: Int
@@ -25,11 +26,9 @@ final class LyricsService: ObservableObject {
     @Published private(set) var errorMessage: String?
 
     private var activeTrackID: String?
-    private var requestTask: Task<Void, Never>?
 
     func load(for track: Track) async {
         guard activeTrackID != track.id || document == nil else { return }
-        requestTask?.cancel()
         activeTrackID = track.id
         document = nil
         errorMessage = nil
